@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายงานอะไหล่ที่ใช้ใน Tickets - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/js/role-auth.js"></script>
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <!-- Loading State -->
+  <div id="loading" class="container mx-auto p-6 mt-8">
+    <div class="bg-white rounded-lg shadow-md p-8 text-center">
+      <i class="fas fa-spinner fa-spin text-4xl text-teal-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="content" class="container mx-auto p-6 mt-8 hidden">
+    <!-- Page Header -->
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-gray-800">
+        <i class="fas fa-chart-bar text-teal-600 mr-3"></i>
+        รายงานอะไหล่ที่ใช้ใน Tickets
+      </h1>
+      <p class="text-gray-600 mt-2">รายงานสินค้าและอะไหล่ที่ใช้ในการซ่อม</p>
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Filter by Product Model/FG -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">
+            <i class="fas fa-filter mr-1"></i>กรองตามรุ่นสินค้า / FG
+          </label>
+          <select id="product-filter" onchange="applyFilters()" 
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+            <option value="">-- ทั้งหมด --</option>
+          </select>
+        </div>
+
+        <!-- Search -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">
+            <i class="fas fa-search mr-1"></i>ค้นหา
+          </label>
+          <input type="text" 
+            id="search-input"
+            placeholder="ค้นหาอะไหล่, Ticket..."
+            oninput="applyFilters()"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+        </div>
+
+        <!-- Refresh Button -->
+        <div class="flex items-end">
+          <button onclick="refreshData()"
+            class="w-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg transition">
+            <i class="fas fa-sync-alt mr-2"></i>รีเฟรช
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
+        <div class="bg-blue-50 rounded-lg p-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-blue-600 font-semibold">จำนวน Tickets</p>
+              <p class="text-2xl font-bold text-blue-900" id="stat-tickets">0</p>
+            </div>
+            <i class="fas fa-ticket-alt text-3xl text-blue-300"></i>
+          </div>
+        </div>
+
+        <div class="bg-green-50 rounded-lg p-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-green-600 font-semibold">จำนวนสินค้า</p>
+              <p class="text-2xl font-bold text-green-900" id="stat-products">0</p>
+            </div>
+            <i class="fas fa-box text-3xl text-green-300"></i>
+          </div>
+        </div>
+
+        <div class="bg-purple-50 rounded-lg p-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-purple-600 font-semibold">จำนวนอะไหล่</p>
+              <p class="text-2xl font-bold text-purple-900" id="stat-parts">0</p>
+            </div>
+            <i class="fas fa-cog text-3xl text-purple-300"></i>
+          </div>
+        </div>
+
+        <div class="bg-orange-50 rounded-lg p-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-orange-600 font-semibold">จำนวนชิ้นรวม</p>
+              <p class="text-2xl font-bold text-orange-900" id="stat-total-qty">0</p>
+            </div>
+            <i class="fas fa-boxes text-3xl text-orange-300"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Report Cards (Grouped by Ticket) -->
+    <div id="spare-parts-cards" class="space-y-6">
+      <!-- Cards will be rendered here -->
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let allReportData = [];
+    let allProducts = [];
+
+    // ========== Swal Helpers ==========
+    function swalLoading(title = 'กำลังทำรายการ...') {
+      Swal.fire({ title, allowOutsideClick:false, allowEscapeKey:false, didOpen: () => Swal.showLoading() });
+    }
+    function swalError(title='เกิดข้อผิดพลาด', text='') { return Swal.fire({ icon:'error', title, text }); }
+    function swalSuccess(title='สำเร็จ', text='') { return Swal.fire({ icon:'success', title, text }); }
+    function swalInfo(title, text='') { return Swal.fire({ icon:'info', title, text }); }
+
+    // ========== Auth ==========
+    async function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user?.email) {
+        await swalInfo('กรุณาเข้าสู่ระบบก่อน');
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      currentUser = user;
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // ========== Data Loading ==========
+    async function loadReportData() {
+      try {
+        // เรียก API รายงานการใช้อะไหล่ (ข้อมูลครบทุกอย่างในรอบเดียว)
+        const response = await axios.get(`${API_URL}/requisitions/reports/spare-parts-usage`);
+        
+        if (!response.data?.success) {
+          throw new Error('โหลดข้อมูลรายงานไม่สำเร็จ');
+        }
+        
+        const rawData = response.data.data || [];
+        const reportData = [];
+        const productSet = new Set();
+        
+        console.log('Total usage records:', rawData.length);
+
+        rawData.forEach(item => {
+          // สร้างชื่อสินค้า (model_fg จาก tickets table)
+          // Note: model_fg อาจเป็น "Model + FG" รวมกันอยู่แล้ว
+          const productModel = item.product_model || item.brand || 'ไม่ระบุ';
+          const productDisplay = productModel;
+          
+          productSet.add(productDisplay);
+
+          reportData.push({
+            ticket_id: item.ticket_id,
+            ticket_number: item.ticket_number,
+            product_model: productModel,
+            product_display: productDisplay,
+            serial_number: item.serial_number || '-',
+            part_code: item.part_code || '-',
+            part_name: item.part_name || '-',
+            quantity_used: Number(item.quantity_used || 0),
+            used_date: item.used_date || '-',
+            requisition_id: item.requisition_id
+          });
+        });
+
+        console.log('Processed report data:', reportData.length);
+
+        allReportData = reportData;
+        allProducts = Array.from(productSet).sort();
+        
+        populateProductFilter();
+        renderCards(allReportData);
+        updateStats(allReportData);
+      } catch (error) {
+        console.error('Load error:', error);
+        throw error;
+      }
+    }
+
+    // ========== Populate Product Filter ==========
+    function populateProductFilter() {
+      const select = document.getElementById('product-filter');
+      select.innerHTML = '<option value="">-- ทั้งหมด --</option>';
+      
+      allProducts.forEach(product => {
+        const option = document.createElement('option');
+        option.value = product;
+        option.textContent = product;
+        select.appendChild(option);
+      });
+    }
+
+    // ========== Apply Filters ==========
+    function applyFilters() {
+      const productFilter = document.getElementById('product-filter').value;
+      const searchTerm = document.getElementById('search-input').value.toLowerCase();
+      
+      let filtered = allReportData;
+
+      // Filter by product
+      if (productFilter) {
+        filtered = filtered.filter(item => item.product_display === productFilter);
+      }
+
+      // Filter by search term
+      if (searchTerm) {
+        filtered = filtered.filter(item => {
+          return (
+            (item.ticket_number && item.ticket_number.toLowerCase().includes(searchTerm)) ||
+            (item.product_model && item.product_model.toLowerCase().includes(searchTerm)) ||
+            (item.serial_number && item.serial_number.toLowerCase().includes(searchTerm)) ||
+            (item.part_code && item.part_code.toLowerCase().includes(searchTerm)) ||
+            (item.part_name && item.part_name.toLowerCase().includes(searchTerm))
+          );
+        });
+      }
+
+      renderCards(filtered);
+      updateStats(filtered);
+    }
+
+    // ========== Update Statistics ==========
+    function updateStats(data) {
+      const uniqueTickets = new Set(data.map(item => item.ticket_id)).size;
+      const uniqueProducts = new Set(data.map(item => item.product_display)).size;
+      const uniqueParts = new Set(data.map(item => item.part_code)).size;
+      const totalQty = data.reduce((sum, item) => sum + (item.quantity_used || 0), 0);
+
+      document.getElementById('stat-tickets').textContent = uniqueTickets;
+      document.getElementById('stat-products').textContent = uniqueProducts;
+      document.getElementById('stat-parts').textContent = uniqueParts;
+      document.getElementById('stat-total-qty').textContent = totalQty;
+    }
+
+    // ========== Render Cards (Grouped by Ticket) ==========
+    function renderCards(data) {
+      const container = document.getElementById('spare-parts-cards');
+      container.innerHTML = '';
+
+      if (!data || data.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-lg shadow-md p-12 text-center">
+            <i class="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
+            <p class="text-xl text-gray-500">ไม่พบข้อมูลการใช้อะไหล่</p>
+          </div>
+        `;
+        return;
+      }
+
+      // จัดกลุ่มข้อมูลตาม ticket_id
+      const groupedByTicket = {};
+      data.forEach(item => {
+        const ticketId = item.ticket_id;
+        if (!groupedByTicket[ticketId]) {
+          groupedByTicket[ticketId] = {
+            ticket_id: item.ticket_id,
+            ticket_number: item.ticket_number,
+            product_model: item.product_model,
+            serial_number: item.serial_number,
+            used_date: item.used_date,
+            requisition_id: item.requisition_id,
+            items: []
+          };
+        }
+        groupedByTicket[ticketId].items.push({
+          part_code: item.part_code,
+          part_name: item.part_name,
+          quantity_used: item.quantity_used,
+          requisition_id: item.requisition_id
+        });
+      });
+
+      // สร้าง Card สำหรับแต่ละ Ticket
+      Object.values(groupedByTicket).forEach(ticket => {
+        const usageDate = ticket.used_date && ticket.used_date !== '-'
+          ? new Date(ticket.used_date).toLocaleDateString('th-TH', { 
+              year: 'numeric', month: 'long', day: 'numeric' 
+            })
+          : '-';
+
+        const totalQty = ticket.items.reduce((sum, item) => sum + (item.quantity_used || 0), 0);
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow';
+        
+        card.innerHTML = `
+          <!-- Card Header -->
+          <div class="bg-gradient-to-r from-teal-500 to-teal-600 text-white px-6 py-4 rounded-t-lg">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center space-x-3">
+                <i class="fas fa-ticket-alt text-2xl"></i>
+                <div>
+                  <a href="/ticket-detail.html?id=${ticket.ticket_id}" 
+                    class="text-xl font-bold hover:underline">
+                    ${ticket.ticket_number}
+                  </a>
+                  <p class="text-teal-100 text-sm">
+                    <i class="fas fa-calendar-alt mr-1"></i>${usageDate}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-3">
+                <button onclick="viewTicket(${ticket.ticket_id})"
+                  class="bg-white text-teal-600 px-4 py-2 rounded-lg hover:bg-teal-50 transition font-semibold">
+                  <i class="fas fa-eye mr-2"></i>ดู Ticket
+                </button>
+                <button onclick="viewRequisition(${ticket.requisition_id})"
+                  class="bg-teal-400 text-white px-4 py-2 rounded-lg hover:bg-teal-300 transition font-semibold">
+                  <i class="fas fa-clipboard-list mr-2"></i>ดู Requisition
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Body -->
+          <div class="p-6">
+            <!-- Product Info -->
+            <div class="bg-gray-50 rounded-lg p-4 mb-4">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <p class="text-xs text-gray-500 uppercase font-semibold mb-1">รุ่นสินค้า</p>
+                  <p class="text-gray-800 font-semibold">
+                    <i class="fas fa-box text-teal-600 mr-2"></i>${ticket.product_model || '-'}
+                  </p>
+                </div>
+                <div>
+                  <p class="text-xs text-gray-500 uppercase font-semibold mb-1">Serial Number</p>
+                  <p class="text-gray-800 font-semibold">
+                    <i class="fas fa-barcode text-blue-600 mr-2"></i>${ticket.serial_number || '-'}
+                  </p>
+                </div>
+                <div>
+                  <p class="text-xs text-gray-500 uppercase font-semibold mb-1">จำนวนอะไหล่รวม</p>
+                  <p class="text-gray-800 font-semibold">
+                    <i class="fas fa-boxes text-orange-600 mr-2"></i>${totalQty} ชิ้น
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Spare Parts List -->
+            <div>
+              <h3 class="text-sm font-bold text-gray-700 uppercase mb-3 flex items-center">
+                <i class="fas fa-cogs text-purple-600 mr-2"></i>
+                รายการอะไหล่ที่ใช้ (${ticket.items.length} รายการ)
+              </h3>
+              <div class="space-y-2">
+                ${ticket.items.map(item => `
+                  <div class="flex items-center justify-between bg-white border border-gray-200 rounded-lg p-4 hover:border-teal-300 transition">
+                    <div class="flex-1">
+                      <div class="flex items-center space-x-3">
+                        <code class="bg-gray-100 text-gray-800 px-3 py-1 rounded font-mono text-sm font-semibold">
+                          ${item.part_code}
+                        </code>
+                        <span class="text-gray-800 font-medium">${item.part_name}</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                      <div class="text-right">
+                        <p class="text-xs text-gray-500">จำนวน</p>
+                        <span class="inline-block bg-purple-100 text-purple-800 px-4 py-1 rounded-full font-bold text-lg">
+                          ${item.quantity_used}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(card);
+      });
+    }
+
+    // ========== Actions ==========
+    function viewTicket(ticketId) {
+      window.location.href = `/ticket-detail.html?id=${ticketId}`;
+    }
+
+    function viewRequisition(reqId) {
+      window.location.href = `/requisition-detail.html?id=${reqId}`;
+    }
+
+    async function refreshData() {
+      swalLoading('กำลังโหลดข้อมูล...');
+      try {
+        await loadReportData();
+        Swal.close();
+        await swalSuccess('โหลดข้อมูลสำเร็จ');
+      } catch (error) {
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาด', error.message);
+      }
+    }
+
+    // ========== Initialize ==========
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      
+      try {
+        const authed = await checkAuth();
+        if (!authed) return;
+
+        await loadReportData();
+
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('content').classList.remove('hidden');
+      } catch (error) {
+        console.error('Init error:', error);
+        document.getElementById('loading').classList.add('hidden');
+        await swalError('เกิดข้อผิดพลาดในการโหลดข้อมูล', error.message);
+      }
+    });
+  </script>
+</body>
+</html>

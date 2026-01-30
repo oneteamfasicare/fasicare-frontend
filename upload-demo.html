@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Upload Demo | Fasicare</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+    <div class="container mx-auto p-8 max-w-4xl">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6">
+            <i class="fas fa-cloud-upload-alt text-blue-600 mr-2"></i>
+            File Upload Demo
+        </h1>
+
+        <!-- Upload Form -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">Upload Files</h2>
+            
+            <form id="uploadForm" class="space-y-4">
+                <!-- Ticket ID -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Ticket ID (optional)
+                    </label>
+                    <input type="number" id="ticket_id" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="1">
+                </div>
+
+                <!-- File Category -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Category
+                    </label>
+                    <select id="category" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <option value="problem">Problem Photos</option>
+                        <option value="diagnosis">Diagnosis Photos</option>
+                        <option value="repair_progress">Repair Progress</option>
+                        <option value="after_repair">After Repair</option>
+                        <option value="warranty_doc">Warranty Document</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <!-- File Input (Single) -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Single File Upload
+                    </label>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-500 transition-colors">
+                        <input type="file" id="singleFile" accept="image/*,video/*,.pdf,.doc,.docx" class="hidden">
+                        <button type="button" onclick="document.getElementById('singleFile').click()" class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600">
+                            <i class="fas fa-file-upload mr-2"></i>
+                            Choose File
+                        </button>
+                        <p class="text-sm text-gray-500 mt-2">Supports: Images, Videos, PDF, Word (Max 10MB)</p>
+                        <div id="singleFilePreview" class="mt-4"></div>
+                    </div>
+                </div>
+
+                <!-- File Input (Multiple) -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Multiple Files Upload
+                    </label>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-500 transition-colors">
+                        <input type="file" id="multipleFiles" accept="image/*,video/*,.pdf,.doc,.docx" multiple class="hidden">
+                        <button type="button" onclick="document.getElementById('multipleFiles').click()" class="bg-green-500 text-white px-6 py-2 rounded-lg hover:bg-green-600">
+                            <i class="fas fa-images mr-2"></i>
+                            Choose Multiple Files
+                        </button>
+                        <p class="text-sm text-gray-500 mt-2">Max 10 files at once</p>
+                        <div id="multipleFilesPreview" class="mt-4 grid grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Description (optional)
+                    </label>
+                    <textarea id="description" rows="3" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Add description..."></textarea>
+                </div>
+
+                <!-- Upload Buttons -->
+                <div class="flex gap-4">
+                    <button type="button" onclick="uploadSingleFile()" class="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-semibold">
+                        <i class="fas fa-upload mr-2"></i>
+                        Upload Single File
+                    </button>
+                    <button type="button" onclick="uploadMultipleFiles()" class="flex-1 bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 font-semibold">
+                        <i class="fas fa-cloud-upload-alt mr-2"></i>
+                        Upload Multiple Files
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Uploaded Files List -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">Uploaded Files</h2>
+            <div id="filesList" class="space-y-2">
+                <p class="text-gray-500 text-center">No files uploaded yet</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use relative path for API (works both locally and in sandbox)
+        const API_URL = '/api';
+        let authToken = null;
+
+        // Auto-login for demo
+        async function autoLogin() {
+            try {
+                const response = await axios.post(`${API_URL}/auth/login`, {
+                    email: 'support001@fasicare.com',
+                    password: 'password123'
+                });
+                authToken = response.data.token;
+                axios.defaults.headers.common['Authorization'] = `Bearer ${authToken}`;
+                console.log('✅ Logged in successfully');
+            } catch (error) {
+                Swal.fire('Error', 'Auto-login failed', 'error');
+            }
+        }
+
+        // Preview single file
+        document.getElementById('singleFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            const preview = document.getElementById('singleFilePreview');
+            if (file) {
+                preview.innerHTML = `
+                    <div class="inline-flex items-center gap-2 bg-blue-50 px-4 py-2 rounded-lg">
+                        <i class="fas fa-file text-blue-600"></i>
+                        <span class="text-sm">${file.name}</span>
+                        <span class="text-xs text-gray-500">(${(file.size / 1024).toFixed(2)} KB)</span>
+                    </div>
+                `;
+            }
+        });
+
+        // Preview multiple files
+        document.getElementById('multipleFiles').addEventListener('change', (e) => {
+            const files = e.target.files;
+            const preview = document.getElementById('multipleFilesPreview');
+            preview.innerHTML = '';
+            
+            Array.from(files).forEach(file => {
+                const div = document.createElement('div');
+                div.className = 'bg-gray-50 p-2 rounded text-center';
+                div.innerHTML = `
+                    <i class="fas fa-file text-gray-600 text-2xl mb-2"></i>
+                    <p class="text-xs truncate">${file.name}</p>
+                    <p class="text-xs text-gray-500">${(file.size / 1024).toFixed(1)} KB</p>
+                `;
+                preview.appendChild(div);
+            });
+        });
+
+        // Upload single file
+        async function uploadSingleFile() {
+            const fileInput = document.getElementById('singleFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                Swal.fire('Error', 'Please select a file', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('ticket_id', document.getElementById('ticket_id').value);
+            formData.append('category', document.getElementById('category').value);
+            formData.append('description', document.getElementById('description').value);
+
+            try {
+                Swal.fire({
+                    title: 'Uploading...',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                const response = await axios.post(`${API_URL}/files/upload`, formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                });
+
+                Swal.fire('Success', 'File uploaded successfully!', 'success');
+                fileInput.value = '';
+                document.getElementById('singleFilePreview').innerHTML = '';
+                loadFiles();
+            } catch (error) {
+                Swal.fire('Error', error.response?.data?.message || 'Upload failed', 'error');
+            }
+        }
+
+        // Upload multiple files
+        async function uploadMultipleFiles() {
+            const fileInput = document.getElementById('multipleFiles');
+            const files = fileInput.files;
+            
+            if (files.length === 0) {
+                Swal.fire('Error', 'Please select files', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            Array.from(files).forEach(file => {
+                formData.append('files', file);
+            });
+            formData.append('ticket_id', document.getElementById('ticket_id').value);
+            formData.append('category', document.getElementById('category').value);
+
+            try {
+                Swal.fire({
+                    title: 'Uploading...',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                const response = await axios.post(`${API_URL}/files/upload-multiple`, formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                });
+
+                const successCount = response.data.data.filter(r => r.success).length;
+                Swal.fire('Success', `${successCount}/${files.length} files uploaded!`, 'success');
+                
+                fileInput.value = '';
+                document.getElementById('multipleFilesPreview').innerHTML = '';
+                loadFiles();
+            } catch (error) {
+                Swal.fire('Error', error.response?.data?.message || 'Upload failed', 'error');
+            }
+        }
+
+        // Load files for ticket
+        async function loadFiles() {
+            const ticketId = document.getElementById('ticket_id').value;
+            if (!ticketId) return;
+
+            try {
+                const response = await axios.get(`${API_URL}/files/ticket/${ticketId}`);
+                const files = response.data.data.all;
+                
+                const filesList = document.getElementById('filesList');
+                if (files.length === 0) {
+                    filesList.innerHTML = '<p class="text-gray-500 text-center">No files uploaded yet</p>';
+                    return;
+                }
+
+                filesList.innerHTML = files.map(file => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div class="flex items-center gap-3">
+                            <i class="fas ${getFileIcon(file.file_type)} text-2xl ${getFileColor(file.file_type)}"></i>
+                            <div>
+                                <p class="font-medium">${file.file_name}</p>
+                                <p class="text-sm text-gray-500">${file.file_category} • ${(file.file_size / 1024).toFixed(2)} KB</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteFile(${file.id})" class="text-red-500 hover:text-red-700">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading files:', error);
+            }
+        }
+
+        function getFileIcon(type) {
+            switch(type) {
+                case 'photo': return 'fa-image';
+                case 'video': return 'fa-video';
+                case 'document': return 'fa-file-pdf';
+                default: return 'fa-file';
+            }
+        }
+
+        function getFileColor(type) {
+            switch(type) {
+                case 'photo': return 'text-blue-600';
+                case 'video': return 'text-purple-600';
+                case 'document': return 'text-red-600';
+                default: return 'text-gray-600';
+            }
+        }
+
+        async function deleteFile(fileId) {
+            const result = await Swal.fire({
+                title: 'Delete file?',
+                text: 'This action cannot be undone',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Yes, delete'
+            });
+
+            if (result.isConfirmed) {
+                try {
+                    await axios.delete(`${API_URL}/files/${fileId}`);
+                    Swal.fire('Deleted!', 'File has been deleted', 'success');
+                    loadFiles();
+                } catch (error) {
+                    Swal.fire('Error', 'Delete failed', 'error');
+                }
+            }
+        }
+
+        // Auto-load files when ticket_id changes
+        document.getElementById('ticket_id').addEventListener('change', loadFiles);
+
+        // Initialize
+        autoLogin();
+    </script>
+</body>
+</html>

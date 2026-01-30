@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>รายการแบบสอบถาม - Fasicare Service Desk</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome -->
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <!-- libs -->
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- ✅ local scripts: use defer (important for nav placeholder) -->
+  <script src="/js/role-permissions.js" defer></script>
+  <script src="/js/responsive-nav.js" defer></script>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation Placeholder -->
+  <div id="nav-placeholder"></div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+    <!-- Page Header -->
+    <div class="mb-8">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
+            <i class="fas fa-clipboard-check text-blue-600"></i>
+            รายการแบบสอบถามความพึงพอใจ
+          </h1>
+          <p class="text-gray-600 mt-2">ดูและวิเคราะห์ผลแบบสอบถามจากลูกค้า</p>
+        </div>
+        <a href="/dashboard-test.html"
+           class="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200">
+          <i class="fas fa-arrow-left"></i>
+          <span>กลับ Dashboard</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div id="stats-cards" class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <!-- Will be populated by JS -->
+    </div>
+
+    <!-- Surveys Table -->
+    <div class="bg-white rounded-lg shadow-md p-6">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-bold text-gray-800">
+          <i class="fas fa-list mr-2"></i>
+          <span id="surveys-title">รายการแบบสอบถามทั้งหมด</span>
+        </h2>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="mb-6">
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <i class="fas fa-search text-gray-400"></i>
+          </div>
+          <input
+            type="text"
+            id="search-input"
+            class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+            placeholder="ค้นหาด้วย Ticket Number, ชื่อลูกค้า หรือสินค้า..."
+            oninput="searchSurveys()"
+          />
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div id="surveys-table">
+        <div class="text-center py-12">
+          <i class="fas fa-spinner fa-spin text-4xl mb-4" style="color: var(--brand-teal);"></i>
+          <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Survey Detail Modal -->
+  <div id="survey-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
+        <h3 class="text-2xl font-bold text-gray-800">
+          <i class="fas fa-clipboard-check text-blue-600 mr-2"></i>
+          รายละเอียดแบบสอบถาม
+        </h3>
+        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700 text-2xl">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="modal-content" class="p-6">
+        <!-- Will be populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let authToken = null;
+    let allSurveys = [];
+
+    // ----------------------------
+    // Swal helpers
+    // ----------------------------
+    const swalError = (title, text) => Swal.fire({
+      icon: 'error',
+      title: title || 'เกิดข้อผิดพลาด',
+      text: text || '',
+      confirmButtonText: 'ตกลง',
+      confirmButtonColor: '#2563EB'
+    });
+
+    const swalWarn = (title, text) => Swal.fire({
+      icon: 'warning',
+      title: title || 'แจ้งเตือน',
+      text: text || '',
+      confirmButtonText: 'ตกลง',
+      confirmButtonColor: '#2563EB'
+    });
+
+    const swalInfo = (title, text) => Swal.fire({
+      icon: 'info',
+      title: title || 'ข้อมูล',
+      text: text || '',
+      confirmButtonText: 'ตกลง',
+      confirmButtonColor: '#2563EB'
+    });
+
+    // Check Auth
+    async function checkAuth() {
+      authToken = localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+
+      if (!authToken || !userStr) {
+        await swalWarn('กรุณาเข้าสู่ระบบก่อน', 'ระบบจะพาคุณไปหน้า Login');
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      currentUser = JSON.parse(userStr);
+
+      // Check if user is admin or manager
+      if (!['admin', 'manager'].includes(currentUser.role)) {
+        await swalWarn('คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'เฉพาะ Admin / Manager เท่านั้น');
+        window.location.href = '/dashboard-test.html';
+        return false;
+      }
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${authToken}`;
+      return true;
+    }
+
+    // Load Surveys
+    async function loadSurveys() {
+      // show loading swal (optional)
+      Swal.fire({
+        title: 'กำลังโหลดข้อมูล...',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      try {
+        const response = await axios.get(`${API_URL}/surveys`);
+
+        Swal.close();
+
+        if (response.data.success) {
+          allSurveys = response.data.data || [];
+          displaySurveys(allSurveys);
+          updateStats(allSurveys);
+        } else {
+          throw new Error(response.data.message || 'โหลดข้อมูลไม่สำเร็จ');
+        }
+      } catch (error) {
+        Swal.close();
+
+        console.error('Error loading surveys:', error);
+
+        document.getElementById('surveys-table').innerHTML = `
+          <div class="text-center py-12">
+            <i class="fas fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
+            <p class="text-red-600">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
+            <p class="text-gray-500 text-sm mt-2">${error.message || ''}</p>
+          </div>
+        `;
+
+        const result = await Swal.fire({
+          icon: 'error',
+          title: 'โหลดข้อมูลไม่สำเร็จ',
+          text: error?.response?.data?.message || error.message || 'กรุณาลองใหม่อีกครั้ง',
+          showCancelButton: true,
+          confirmButtonText: 'ลองใหม่',
+          cancelButtonText: 'ปิด',
+          confirmButtonColor: '#2563EB'
+        });
+
+        if (result.isConfirmed) {
+          loadSurveys();
+        }
+      }
+    }
+
+    // Update Stats (ใช้ NPS Index 0-100 ไม่ติดลบ)
+    function updateStats(surveys) {
+      const totalSurveys = surveys.length;
+
+      const avgCSAT = surveys.reduce((sum, s) => sum + (Number(s.q1_csat) || 0), 0) / (totalSurveys || 1);
+      const avgNPS10 = surveys.reduce((sum, s) => sum + (Number(s.q2_nps) || 0), 0) / (totalSurveys || 1);
+
+      const promoters = surveys.filter(s => Number(s.q2_nps) >= 9).length;
+      const detractors = surveys.filter(s => Number(s.q2_nps) <= 6).length;
+
+      const npsScore = totalSurveys ? ((promoters - detractors) / totalSurveys * 100) : 0; // -100..100
+      const npsIndex = Math.round((npsScore + 100) / 2); // 0..100
+
+      const satisfiedCount = surveys.filter(s => Number(s.q1_csat) >= 4).length;
+      const satisfiedPct = totalSurveys ? (satisfiedCount / totalSurveys) * 100 : 0;
+
+      document.getElementById('stats-cards').innerHTML = `
+        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg shadow-lg p-6 text-white">
+          <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-clipboard-list text-3xl opacity-80"></i>
+            <span class="text-4xl font-bold">${totalSurveys}</span>
+          </div>
+          <p class="text-blue-100">แบบสอบถามทั้งหมด</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg shadow-lg p-6 text-white">
+          <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-star text-3xl opacity-80"></i>
+            <span class="text-4xl font-bold">${avgCSAT.toFixed(1)}</span>
+          </div>
+          <p class="text-green-100">คะแนน CSAT เฉลี่ย</p>
+          <p class="text-xs text-green-200 mt-1">จาก 5 คะแนน</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg shadow-lg p-6 text-white">
+          <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-chart-line text-3xl opacity-80"></i>
+            <span class="text-4xl font-bold">${npsIndex}</span>
+          </div>
+          <p class="text-purple-100">NPS Index</p>
+          <p class="text-xs text-purple-200 mt-1">
+            ${promoters} Promoters, ${detractors} Detractors
+            • NPS Score: ${npsScore.toFixed(0)}
+            • Avg: ${avgNPS10.toFixed(1)}/10
+          </p>
+        </div>
+
+        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg shadow-lg p-6 text-white">
+          <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-thumbs-up text-3xl opacity-80"></i>
+            <span class="text-4xl font-bold">${satisfiedPct.toFixed(0)}%</span>
+          </div>
+          <p class="text-orange-100">ความพึงพอใจ ≥ 4</p>
+          <p class="text-xs text-orange-200 mt-1">${satisfiedCount} จาก ${totalSurveys}</p>
+        </div>
+      `;
+    }
+
+    // Display Surveys
+    function displaySurveys(surveys) {
+      const table = document.getElementById('surveys-table');
+
+      if (!surveys || surveys.length === 0) {
+        table.innerHTML = `
+          <div class="text-center py-12">
+            <i class="fas fa-inbox text-5xl text-gray-300 mb-4"></i>
+            <p class="text-gray-600 text-lg font-semibold">ยังไม่มีแบบสอบถาม</p>
+            <p class="text-gray-500 text-sm mt-2">แบบสอบถามจะแสดงที่นี่เมื่อลูกค้ากรอกข้อมูล</p>
+          </div>
+        `;
+        return;
+      }
+
+      const sortedSurveys = [...surveys].sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
+
+      table.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">วันที่</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ticket</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ลูกค้า</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">สินค้า</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">CSAT</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">NPS</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">การดำเนินการ</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+              ${sortedSurveys.map(survey => `
+                <tr class="hover:bg-gray-50">
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">${formatDate(survey.submitted_at)}</div>
+                    <div class="text-xs text-gray-500">${formatTime(survey.submitted_at)}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="text-sm font-medium text-blue-600">${survey.ticket_number || '-'}</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">${survey.customer_name || '-'}</div>
+                  </td>
+                  <td class="px-6 py-4">
+                    <div class="text-sm text-gray-900">${survey.product_name || '-'}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    ${getStarRating(Number(survey.q1_csat))}
+                    <div class="text-xs text-gray-500">${survey.q1_csat || '-'}/5</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    ${getNPSBadge(Number(survey.q2_nps))}
+                    <div class="text-xs text-gray-500">${survey.q2_nps || '-'}/10</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm">
+                    <button onclick="viewSurveyDetail(${survey.id})" class="text-blue-600 hover:text-blue-800 font-medium">
+                      <i class="fas fa-eye mr-1"></i>ดูรายละเอียด
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // Search Surveys
+    function searchSurveys() {
+      const raw = document.getElementById('search-input').value;
+      const searchTerm = raw.toLowerCase().trim();
+
+      if (!searchTerm) {
+        document.getElementById('surveys-title').textContent = 'รายการแบบสอบถามทั้งหมด';
+        displaySurveys(allSurveys);
+        return;
+      }
+
+      const filtered = allSurveys.filter(survey => {
+        const ticketNumber = (survey.ticket_number || '').toLowerCase();
+        const customerName = (survey.customer_name || '').toLowerCase();
+        const productName = (survey.product_name || '').toLowerCase();
+
+        return ticketNumber.includes(searchTerm) || customerName.includes(searchTerm) || productName.includes(searchTerm);
+      });
+
+      document.getElementById('surveys-title').textContent = `ผลการค้นหา "${raw}" (${filtered.length} รายการ)`;
+      displaySurveys(filtered);
+    }
+
+    // View Survey Detail
+    function viewSurveyDetail(surveyId) {
+      const survey = allSurveys.find(s => s.id === surveyId);
+      if (!survey) {
+        swalWarn('ไม่พบแบบสอบถาม', 'รายการนี้อาจถูกลบ หรือข้อมูลยังไม่ซิงค์');
+        return;
+      }
+
+      const content = `
+        <div class="bg-blue-50 rounded-lg p-4 mb-6">
+          <h4 class="font-bold text-gray-800 mb-3">ข้อมูลอ้างอิง</h4>
+          <div class="grid md:grid-cols-2 gap-4 text-sm">
+            <div><span class="text-gray-600">Ticket:</span> <span class="font-semibold">${survey.ticket_number || '-'}</span></div>
+            <div><span class="text-gray-600">ลูกค้า:</span> <span class="font-semibold">${survey.customer_name || '-'}</span></div>
+            <div><span class="text-gray-600">สินค้า:</span> <span class="font-semibold">${survey.product_name || '-'}</span></div>
+            <div><span class="text-gray-600">วันที่กรอก:</span> <span class="font-semibold">${formatDateTime(survey.submitted_at)}</span></div>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+            <i class="fas fa-star text-yellow-500"></i> ประสบการณ์โดยรวม
+          </h4>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span>ความพึงพอใจโดยรวม (CSAT):</span>
+              <span class="font-semibold">${getStarRating(Number(survey.q1_csat))} (${survey.q1_csat || '-'}/5)</span>
+            </div>
+            <div class="flex justify-between">
+              <span>แนะนำบริการ (NPS):</span>
+              <span class="font-semibold">${getNPSBadge(Number(survey.q2_nps))} (${survey.q2_nps || '-'}/10)</span>
+            </div>
+          </div>
+        </div>
+
+        ${survey.q3_admin_speed ? `
+          <div class="mb-6">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-headset text-purple-500"></i> บริการฝ่าย Admin
+            </h4>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between"><span>ความเร็วในการตอบสนอง:</span><span>${getStarRating(Number(survey.q3_admin_speed))} (${survey.q3_admin_speed}/5)</span></div>
+              <div class="flex justify-between"><span>ความชัดเจนของข้อมูล:</span><span>${getStarRating(Number(survey.q4_admin_clarity))} (${survey.q4_admin_clarity}/5)</span></div>
+              <div class="flex justify-between"><span>ความสุภาพและมารยาท:</span><span>${getStarRating(Number(survey.q5_admin_polite))} (${survey.q5_admin_polite}/5)</span></div>
+              <div class="flex justify-between"><span>ปัญหาในการติดต่อ:</span><span class="font-semibold">${survey.q6_contact_issue || '-'}</span></div>
+              ${survey.q6_issue_detail ? `<div class="bg-gray-50 p-2 rounded text-xs">${survey.q6_issue_detail}</div>` : ''}
+            </div>
+          </div>
+        ` : ''}
+
+        ${survey.q7_tech_ontime ? `
+          <div class="mb-6">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-tools text-orange-500"></i> บริการช่างซ่อม
+            </h4>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between"><span>ความตรงต่อเวลา:</span><span>${getStarRating(Number(survey.q7_tech_ontime))} (${survey.q7_tech_ontime}/5)</span></div>
+              <div class="flex justify-between"><span>ความรู้ความชำนาญ:</span><span>${getStarRating(Number(survey.q8_tech_skill))} (${survey.q8_tech_skill}/5)</span></div>
+              <div class="flex justify-between"><span>ความเรียบร้อย:</span><span>${getStarRating(Number(survey.q9_tech_tidy))} (${survey.q9_tech_tidy}/5)</span></div>
+              <div class="flex justify-between"><span>การแก้ไขปัญหา:</span><span class="font-semibold">${survey.q10_problem_fixed || '-'}</span></div>
+              ${survey.q10_detail ? `<div class="bg-gray-50 p-2 rounded text-xs">${survey.q10_detail}</div>` : ''}
+              <div class="flex justify-between"><span>ความสุภาพและมารยาท:</span><span>${getStarRating(Number(survey.q11_tech_polite))} (${survey.q11_tech_polite}/5)</span></div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${survey.q12_transport_ontime ? `
+          <div class="mb-6">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-truck text-green-500"></i> บริการขนส่ง/ติดตั้ง
+            </h4>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between"><span>ความตรงต่อเวลา:</span><span>${getStarRating(Number(survey.q12_transport_ontime))} (${survey.q12_transport_ontime}/5)</span></div>
+              <div class="flex justify-between"><span>ความเรียบร้อยในการติดตั้ง:</span><span>${getStarRating(Number(survey.q13_transport_tidy))} (${survey.q13_transport_tidy}/5)</span></div>
+              <div class="flex justify-between"><span>การดูแลทรัพย์สิน:</span><span>${getStarRating(Number(survey.q14_transport_care))} (${survey.q14_transport_care}/5)</span></div>
+              <div class="flex justify-between"><span>ความสุภาพและมารยาท:</span><span>${getStarRating(Number(survey.q15_transport_polite))} (${survey.q15_transport_polite}/5)</span></div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${survey.q16_additional_feedback ? `
+          <div class="mb-6">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-comment-dots text-indigo-500"></i> ข้อเสนอแนะเพิ่มเติม
+            </h4>
+            <div class="bg-gray-50 p-4 rounded text-sm">
+              ${survey.q16_additional_feedback}
+            </div>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('modal-content').innerHTML = content;
+      openModal();
+    }
+
+    function openModal() {
+      document.getElementById('survey-modal').classList.remove('hidden');
+    }
+
+    // Close Modal
+    function closeModal() {
+      document.getElementById('survey-modal').classList.add('hidden');
+    }
+
+    // ✅ close modal by clicking overlay
+    document.getElementById('survey-modal').addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'survey-modal') closeModal();
+    });
+
+    // ✅ close modal by ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // Helpers
+    function formatDate(dateString) {
+      if (!dateString) return '-';
+      return new Date(dateString).toLocaleDateString('th-TH', { year:'numeric', month:'short', day:'numeric' });
+    }
+
+    function formatTime(dateString) {
+      if (!dateString) return '-';
+      return new Date(dateString).toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' });
+    }
+
+    function formatDateTime(dateString) {
+      if (!dateString) return '-';
+      return new Date(dateString).toLocaleString('th-TH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+    }
+
+    function getStarRating(rating) {
+      if (!rating) return '-';
+      const r = Math.max(0, Math.min(5, Number(rating)));
+      const stars = '★'.repeat(r) + '☆'.repeat(5 - r);
+      return `<span class="text-yellow-500">${stars}</span>`;
+    }
+
+    function getNPSBadge(score) {
+      const s = Number(score);
+      if (!Number.isFinite(s)) return '-';
+      if (s >= 9) return '<span class="px-2 py-1 text-xs font-semibold rounded bg-green-100 text-green-800">Promoter</span>';
+      if (s >= 7) return '<span class="px-2 py-1 text-xs font-semibold rounded bg-yellow-100 text-yellow-800">Passive</span>';
+      return '<span class="px-2 py-1 text-xs font-semibold rounded bg-red-100 text-red-800">Detractor</span>';
+    }
+
+    // ✅ Initialize: init nav + auth + load
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+
+      if (await checkAuth()) {
+        loadSurveys();
+      }
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

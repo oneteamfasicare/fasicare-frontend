@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Logs - Fasicare Service Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Sarabun', sans-serif;
+        }
+        :root {
+            --brand-teal: #14B8A6;
+            --brand-teal-dark: #0D9488;
+            --brand-teal-light: #5EEAD4;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <!-- <script src="/js/role-permissions.js"></script> -->
+</head>
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+    <!-- Navigation Bar -->
+    <nav class="bg-gradient-to-r from-green-600 to-green-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-history text-2xl"></i>
+                    <h1 class="text-xl font-bold">Activity Logs</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="/dashboard-test.html" class="hover:bg-green-500 px-4 py-2 rounded-lg transition">
+                        <i class="fas fa-arrow-left mr-2"></i>กลับ Dashboard
+                    </a>
+                    <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg transition">
+                        <i class="fas fa-sign-out-alt mr-2"></i>ออกจากระบบ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">
+                        <i class="fas fa-clipboard-list mr-2 text-green-600"></i>ประวัติการทำงาน
+                    </h2>
+                    <p class="text-gray-600">ดูประวัติการเปลี่ยนแปลงบทบาทและสิทธิ์</p>
+                </div>
+                <button onclick="refreshLogs()" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md">
+                    <i class="fas fa-sync-alt mr-2"></i>รีเฟรช
+                </button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-lg shadow-md p-4 mb-6">
+            <div class="flex flex-wrap gap-4 items-center">
+                <select id="actionFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500" onchange="filterLogs()">
+                    <option value="">ทุกการกระทำ</option>
+                    <option value="create_role">สร้างบทบาท</option>
+                    <option value="update_role">แก้ไขบทบาท</option>
+                    <option value="delete_role">ลบบทบาท</option>
+                    <option value="create_user">สร้างผู้ใช้</option>
+                    <option value="update_user">แก้ไขผู้ใช้</option>
+                    <option value="delete_user">ลบผู้ใช้</option>
+                    <option value="assign_role">กำหนดบทบาท</option>
+                    <option value="import_roles">นำเข้าบทบาท</option>
+                    <option value="export_roles">Export บทบาท</option>
+                </select>
+                <select id="limitFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500" onchange="filterLogs()">
+                    <option value="20">20 รายการ</option>
+                    <option value="50" selected>50 รายการ</option>
+                    <option value="100">100 รายการ</option>
+                    <option value="200">200 รายการ</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+            <div class="bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-blue-100 text-sm mb-1">Activities ทั้งหมด</p>
+                        <p class="text-3xl font-bold" id="totalLogs">0</p>
+                    </div>
+                    <i class="fas fa-list text-4xl opacity-30"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-green-500 to-green-600 text-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-green-100 text-sm mb-1">สร้าง/แก้ไข</p>
+                        <p class="text-3xl font-bold" id="createUpdateLogs">0</p>
+                    </div>
+                    <i class="fas fa-edit text-4xl opacity-30"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-red-500 to-red-600 text-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-red-100 text-sm mb-1">ลบ</p>
+                        <p class="text-3xl font-bold" id="deleteLogs">0</p>
+                    </div>
+                    <i class="fas fa-trash text-4xl opacity-30"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-purple-100 text-sm mb-1">Import/Export</p>
+                        <p class="text-3xl font-bold" id="importExportLogs">0</p>
+                    </div>
+                    <i class="fas fa-exchange-alt text-4xl opacity-30"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Timeline -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold mb-4">
+                <i class="fas fa-stream mr-2 text-green-600"></i>Timeline
+            </h3>
+            <div id="logsTimeline" class="space-y-4">
+                <!-- Will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allLogs = [];
+
+        // Initialize
+        async function init() {
+            await loadLogs();
+        }
+
+        // Load all logs
+        async function loadLogs() {
+            try {
+                const limit = document.getElementById('limitFilter').value;
+                const response = await axios.get(`/api/logs/activity?limit=${limit}`);
+                
+                if (response.data.success) {
+                    allLogs = response.data.logs;
+                    displayLogs();
+                    updateStats();
+                }
+            } catch (error) {
+                console.error('Error loading logs:', error);
+                alert('เกิดข้อผิดพลาดในการโหลด logs');
+            }
+        }
+
+        // Filter logs
+        function filterLogs() {
+            loadLogs();
+        }
+
+        // Refresh logs
+        function refreshLogs() {
+            loadLogs();
+        }
+
+        // Display logs
+        function displayLogs() {
+            const container = document.getElementById('logsTimeline');
+            const action = document.getElementById('actionFilter').value;
+            
+            let logs = allLogs;
+            if (action) {
+                logs = logs.filter(log => log.action === action);
+            }
+            
+            if (logs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-gray-500">
+                        <i class="fas fa-inbox text-6xl mb-3 text-gray-300"></i>
+                        <p>ยังไม่มี logs</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = logs.map(log => {
+                const actionInfo = getActionInfo(log.action);
+                const timestamp = new Date(log.timestamp).toLocaleString('th-TH');
+                
+                return `
+                    <div class="flex items-start space-x-4 p-4 border-l-4 ${actionInfo.borderColor} bg-gray-50 rounded-lg hover:shadow-md transition">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 ${actionInfo.bgColor} rounded-full flex items-center justify-center">
+                                <i class="${actionInfo.icon} ${actionInfo.textColor}"></i>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h4 class="font-semibold text-gray-800">${actionInfo.title}</h4>
+                                    <p class="text-sm text-gray-600 mt-1">${formatDetails(log.details)}</p>
+                                    <div class="flex items-center space-x-4 mt-2 text-xs text-gray-500">
+                                        <span><i class="fas fa-user mr-1"></i>${log.user_name || 'System'}</span>
+                                        <span><i class="fas fa-clock mr-1"></i>${timestamp}</span>
+                                    </div>
+                                </div>
+                                <span class="px-3 py-1 ${actionInfo.badgeColor} text-xs font-semibold rounded-full">
+                                    ${actionInfo.label}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Get action info
+        function getActionInfo(action) {
+            const info = {
+                'create_role': {
+                    icon: 'fas fa-plus-circle',
+                    bgColor: 'bg-green-100',
+                    textColor: 'text-green-600',
+                    borderColor: 'border-green-500',
+                    badgeColor: 'bg-green-100 text-green-800',
+                    title: 'สร้างบทบาทใหม่',
+                    label: 'สร้าง'
+                },
+                'update_role': {
+                    icon: 'fas fa-edit',
+                    bgColor: 'bg-blue-100',
+                    textColor: 'text-blue-600',
+                    borderColor: 'border-blue-500',
+                    badgeColor: 'bg-blue-100 text-blue-800',
+                    title: 'แก้ไขบทบาท',
+                    label: 'แก้ไข'
+                },
+                'delete_role': {
+                    icon: 'fas fa-trash',
+                    bgColor: 'bg-red-100',
+                    textColor: 'text-red-600',
+                    borderColor: 'border-red-500',
+                    badgeColor: 'bg-red-100 text-red-800',
+                    title: 'ลบบทบาท',
+                    label: 'ลบ'
+                },
+                'create_user': {
+                    icon: 'fas fa-user-plus',
+                    bgColor: 'bg-green-100',
+                    textColor: 'text-green-600',
+                    borderColor: 'border-green-500',
+                    badgeColor: 'bg-green-100 text-green-800',
+                    title: 'สร้างผู้ใช้ใหม่',
+                    label: 'สร้าง'
+                },
+                'update_user': {
+                    icon: 'fas fa-user-edit',
+                    bgColor: 'bg-blue-100',
+                    textColor: 'text-blue-600',
+                    borderColor: 'border-blue-500',
+                    badgeColor: 'bg-blue-100 text-blue-800',
+                    title: 'แก้ไขผู้ใช้',
+                    label: 'แก้ไข'
+                },
+                'import_roles': {
+                    icon: 'fas fa-file-import',
+                    bgColor: 'bg-purple-100',
+                    textColor: 'text-purple-600',
+                    borderColor: 'border-purple-500',
+                    badgeColor: 'bg-purple-100 text-purple-800',
+                    title: 'นำเข้าบทบาท',
+                    label: 'Import'
+                },
+                'export_roles': {
+                    icon: 'fas fa-file-export',
+                    bgColor: 'bg-purple-100',
+                    textColor: 'text-purple-600',
+                    borderColor: 'border-purple-500',
+                    badgeColor: 'bg-purple-100 text-purple-800',
+                    title: 'Export บทบาท',
+                    label: 'Export'
+                }
+            };
+            
+            return info[action] || {
+                icon: 'fas fa-info-circle',
+                bgColor: 'bg-gray-100',
+                textColor: 'text-gray-600',
+                borderColor: 'border-gray-500',
+                badgeColor: 'bg-gray-100 text-gray-800',
+                title: action,
+                label: 'อื่นๆ'
+            };
+        }
+
+        // Format details
+        function formatDetails(details) {
+            if (typeof details === 'string') return details;
+            
+            const parts = [];
+            if (details.role_name) parts.push(`บทบาท: ${details.role_name}`);
+            if (details.display_name) parts.push(`ชื่อแสดง: ${details.display_name}`);
+            if (details.user_email) parts.push(`อีเมล: ${details.user_email}`);
+            if (details.imported !== undefined) parts.push(`นำเข้า: ${details.imported} รายการ`);
+            if (details.count !== undefined) parts.push(`จำนวน: ${details.count}`);
+            
+            return parts.join(' • ') || 'ไม่มีรายละเอียด';
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('totalLogs').textContent = allLogs.length;
+            
+            const createUpdate = allLogs.filter(l => 
+                l.action.includes('create') || l.action.includes('update')
+            ).length;
+            document.getElementById('createUpdateLogs').textContent = createUpdate;
+            
+            const deleteLogs = allLogs.filter(l => l.action.includes('delete')).length;
+            document.getElementById('deleteLogs').textContent = deleteLogs;
+            
+            const importExport = allLogs.filter(l => 
+                l.action.includes('import') || l.action.includes('export')
+            ).length;
+            document.getElementById('importExportLogs').textContent = importExport;
+        }
+
+        // Logout
+        function logout() {
+            if (confirm('คุณต้องการออกจากระบบหรือไม่?')) {
+                localStorage.removeItem('user');
+                window.location.href = '/login-test.html';
+            }
+        }
+
+        // Initialize on page load
+        init();
+    </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

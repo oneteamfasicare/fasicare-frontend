@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <script src="/js/url-helpers.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NCR Management - Fasicare Service Desk</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+  <script src="/js/auth-handler.js"></script>
+  
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+  </style>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto p-6 mt-8">
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-800">
+            <i class="fas fa-exclamation-triangle text-red-500 mr-2"></i>
+            NCR Management
+          </h1>
+          <p class="text-gray-600 mt-1">จัดการบันทึกการรื้อถอนและบัญชี NCR (NCR ถูกสร้างจากหน้า "ส่งให้บัญชี" เท่านั้น)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">สถานะ</label>
+          <select id="filter-status" onchange="loadNCRList()" class="w-full px-3 py-2 border rounded-lg">
+            <option value="">ทั้งหมด</option>
+            <option value="draft">ร่าง</option>
+            <option value="submitted">ส่งแล้ว</option>
+            <option value="accounting_pending">รอบัญชี</option>
+            <option value="completed">เสร็จสิ้น</option>
+            <option value="cancelled">ยกเลิก</option>
+            <option value="open">เปิด (เก่า)</option>
+            <option value="in_progress">กำลังดำเนินการ (เก่า)</option>
+            <option value="closed">ปิด (เก่า)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">ค้นหา NCR Number</label>
+          <input type="text" id="filter-search" onkeyup="loadNCRList()" placeholder="NCR-0001" class="w-full px-3 py-2 border rounded-lg">
+        </div>
+        <div class="md:col-span-2 flex items-end">
+          <button onclick="loadNCRList()" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg">
+            <i class="fas fa-sync mr-2"></i>รีเฟรช
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NCR List -->
+    <div class="bg-white rounded-lg shadow-md p-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">รายการ NCR</h2>
+      <div id="ncr-list" class="space-y-4">
+        <div class="text-center py-8">
+          <i class="fas fa-spinner fa-spin text-4xl text-gray-400 mb-3"></i>
+          <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create/Edit NCR Modal -->
+  <div id="ncr-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-2xl font-bold text-gray-800">
+            <i class="fas fa-file-alt text-blue-500 mr-2"></i>
+            <span id="modal-title">สร้าง NCR ใหม่</span>
+          </h3>
+          <button onclick="closeNCRModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-2xl"></i>
+          </button>
+        </div>
+
+        <form id="ncr-form" onsubmit="saveNCR(event)">
+          <input type="hidden" id="ncr-id">
+          
+          <div class="space-y-4">
+            <!-- NCR Info (Read-only) -->
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+              <h4 class="font-semibold text-gray-800 mb-2">ข้อมูล NCR</h4>
+              <div class="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span class="text-gray-600">NCR Number:</span>
+                  <span id="ncr-number-display" class="font-semibold ml-2">-</span>
+                </div>
+                <div>
+                  <span class="text-gray-600">Ticket:</span>
+                  <span id="ncr-ticket-display" class="font-semibold ml-2">-</span>
+                </div>
+                <div class="col-span-2">
+                  <span class="text-gray-600">ใบเบิก:</span>
+                  <span id="ncr-requisition-display" class="font-semibold ml-2">-</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Extracted Parts (Read-only) -->
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-2">อะไหล่ที่ถอด</label>
+              <div id="ncr-parts-display" class="border rounded-lg p-3 bg-gray-50 max-h-60 overflow-y-auto">
+                <p class="text-gray-500 text-sm">กำลังโหลด...</p>
+              </div>
+            </div>
+
+            <!-- Accounting Notes (Editable) -->
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-2">บันทึกบัญชี</label>
+              <textarea id="ncr-account-notes" rows="3" placeholder="บันทึกข้อมูลสำหรับบัญชี..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
+            </div>
+
+            <!-- Status (Editable) -->
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-2">สถานะ <span class="text-red-500">*</span></label>
+              <select id="ncr-status" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                <option value="accounting_pending">รอบัญชี</option>
+                <option value="completed">เสร็จสิ้น</option>
+                <option value="cancelled">ยกเลิก</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex gap-3 mt-6">
+            <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-lg font-semibold">
+              <i class="fas fa-save mr-2"></i>บันทึก
+            </button>
+            <button type="button" onclick="closeNCRModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg font-semibold">
+              <i class="fas fa-times mr-2"></i>ยกเลิก
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentNCRId = null;
+
+    // Permission helper - check from localStorage
+    function hasPermission(permission) {
+      try {
+        const permissions = JSON.parse(localStorage.getItem('permissions') || '[]');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        
+        // Admin bypass
+        if (user.role === 'admin') return true;
+        
+        return permissions.includes(permission);
+      } catch (e) {
+        console.error('Permission check error:', e);
+        return false;
+      }
+    }
+
+    // Simple auth check - immediate redirect (no Swal blocking)
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+
+      if (!token || !userStr) {
+        // Redirect immediately without blocking
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      // Set axios default header
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      initResponsiveNav();
+      
+      // Check authentication
+      if (!checkAuth()) return;
+      
+      // No create button - NCR is created from "Send to Accounting" only
+      
+      // Load NCR list immediately
+      loadNCRList();
+    });
+
+    // Load NCR List
+    async function loadNCRList() {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const status = document.getElementById('filter-status').value;
+        const search = document.getElementById('filter-search').value;
+
+        let url = `${API_URL}/ncr-management?`;
+        if (status) url += `status=${status}&`;
+        if (search) url += `search=${search}&`;
+
+        const response = await axios.get(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        const ncrList = document.getElementById('ncr-list');
+        
+        if (!response.data.data || response.data.data.length === 0) {
+          ncrList.innerHTML = `
+            <div class="text-center py-8">
+              <i class="fas fa-inbox text-6xl text-gray-300 mb-3"></i>
+              <p class="text-gray-600">ไม่พบข้อมูล NCR</p>
+            </div>
+          `;
+          return;
+        }
+
+        ncrList.innerHTML = response.data.data.map(ncr => {
+          // Status colors and labels (support both old and new NCR types)
+          const statusConfig = {
+            'draft': { color: 'bg-gray-100 text-gray-800', label: 'ร่าง' },
+            'submitted': { color: 'bg-blue-100 text-blue-800', label: 'ส่งแล้ว' },
+            'accounting_pending': { color: 'bg-yellow-100 text-yellow-800', label: 'รอบัญชี' },
+            'completed': { color: 'bg-green-100 text-green-800', label: 'เสร็จสิ้น' },
+            'cancelled': { color: 'bg-red-100 text-red-800', label: 'ยกเลิก' },
+            // Old NCR statuses
+            'open': { color: 'bg-yellow-100 text-yellow-800', label: 'เปิด' },
+            'in_progress': { color: 'bg-blue-100 text-blue-800', label: 'กำลังดำเนินการ' },
+            'closed': { color: 'bg-green-100 text-green-800', label: 'ปิด' }
+          };
+
+          const currentStatus = statusConfig[ncr.status] || { color: 'bg-gray-100 text-gray-800', label: ncr.status };
+
+          // Check permissions from localStorage
+          const canEdit = hasPermission('ncr.update');
+          const canClose = hasPermission('ncr.close') && !['closed', 'completed', 'cancelled'].includes(ncr.status);
+          const canCreate = hasPermission('ncr.create');
+
+          return `
+            <div class="border rounded-lg p-4 hover:shadow-md transition">
+              <div class="flex justify-between items-start">
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 mb-2">
+                    <h3 class="text-lg font-bold text-gray-800">${ncr.ncr_number || 'N/A'}</h3>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold ${currentStatus.color}">
+                      ${currentStatus.label}
+                    </span>
+                  </div>
+                  <p class="text-gray-600 text-sm mb-2">
+                    <i class="fas fa-ticket-alt mr-1"></i> Ticket #${ncr.ticket_id}
+                  </p>
+                  <p class="text-gray-700">${ncr.dismantling_details || 'ไม่มีรายละเอียด'}</p>
+                  <p class="text-gray-500 text-xs mt-2">
+                    <i class="fas fa-calendar mr-1"></i> ${new Date(ncr.created_at).toLocaleString('th-TH')}
+                  </p>
+                </div>
+                <div class="flex gap-2">
+                  ${canEdit ? `
+                    <button onclick="editNCR(${ncr.id})" class="text-blue-600 hover:text-blue-800 px-3 py-1 rounded-lg border border-blue-300 hover:bg-blue-50">
+                      <i class="fas fa-edit"></i>
+                    </button>
+                  ` : ''}
+                  ${canClose ? `
+                    <button onclick="closeNCR(${ncr.id})" class="text-green-600 hover:text-green-800 px-3 py-1 rounded-lg border border-green-300 hover:bg-green-50">
+                      <i class="fas fa-check"></i> Close
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      } catch (error) {
+        console.error('Error loading NCR list:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: error.response?.data?.message || 'ไม่สามารถโหลดข้อมูล NCR ได้'
+        });
+      }
+    }
+
+    // Open Create Modal
+    function openCreateNCRModal() {
+      currentNCRId = null;
+      document.getElementById('modal-title').textContent = 'สร้าง NCR ใหม่';
+      document.getElementById('ncr-form').reset();
+      document.getElementById('ncr-id').value = '';
+      document.getElementById('ncr-modal').classList.remove('hidden');
+    }
+
+    // Edit NCR
+    async function editNCR(id) {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await axios.get(`${API_URL}/ncr-management/${id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        const ncr = response.data.data;
+        currentNCRId = id;
+        
+        // Set modal title
+        document.getElementById('modal-title').textContent = 'แก้ไข NCR';
+        document.getElementById('ncr-id').value = id;
+        
+        // Display NCR info (read-only)
+        document.getElementById('ncr-number-display').textContent = ncr.ncr_number || ncr.ncr_no || 'N/A';
+        document.getElementById('ncr-ticket-display').textContent = ncr.ticket_number ? `${ncr.ticket_number} (#${ncr.ticket_id})` : `#${ncr.ticket_id}`;
+        document.getElementById('ncr-requisition-display').textContent = ncr.requisition_number || '-';
+        
+        // Display extracted parts (read-only)
+        const partsDisplay = document.getElementById('ncr-parts-display');
+        if (ncr.extracted_parts && Array.isArray(ncr.extracted_parts) && ncr.extracted_parts.length > 0) {
+          partsDisplay.innerHTML = ncr.extracted_parts.map(part => `
+            <div class="flex items-start gap-3 mb-3 pb-3 border-b last:border-0">
+              <div class="flex-shrink-0">
+                ${part.part_image ? `
+                  <img src="${part.part_image}" alt="${part.part_name}" class="w-16 h-16 object-cover rounded border">
+                ` : `
+                  <div class="w-16 h-16 bg-gray-200 rounded flex items-center justify-center">
+                    <i class="fas fa-image text-gray-400"></i>
+                  </div>
+                `}
+              </div>
+              <div class="flex-1">
+                <p class="font-semibold text-gray-800">${part.part_name || 'N/A'}</p>
+                <p class="text-sm text-gray-600">รหัส: ${part.part_number || 'N/A'}</p>
+                <p class="text-sm text-gray-600">จำนวน: ${part.qty || 0} ชิ้น</p>
+                ${part.notes ? `<p class="text-sm text-gray-500 mt-1">${part.notes}</p>` : ''}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          partsDisplay.innerHTML = '<p class="text-gray-500 text-sm">ไม่มีข้อมูลอะไหล่</p>';
+        }
+        
+        // Editable fields
+        document.getElementById('ncr-account-notes').value = ncr.notes || '';
+        document.getElementById('ncr-status').value = ncr.status;
+        
+        document.getElementById('ncr-modal').classList.remove('hidden');
+
+      } catch (error) {
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: error.response?.data?.message || 'ไม่สามารถโหลดข้อมูล NCR ได้'
+        });
+      }
+    }
+
+    // Close Modal
+    function closeNCRModal() {
+      document.getElementById('ncr-modal').classList.add('hidden');
+      currentNCRId = null;
+    }
+
+    // Save NCR (only update status and notes)
+    async function saveNCR(event) {
+      event.preventDefault();
+
+      try {
+        const token = localStorage.getItem('auth_token');
+        const id = document.getElementById('ncr-id').value;
+        
+        if (!id) {
+          Swal.fire({
+            icon: 'error',
+            title: 'เกิดข้อผิดพลาด',
+            text: 'ไม่พบ NCR ID'
+          });
+          return;
+        }
+
+        const data = {
+          notes: document.getElementById('ncr-account-notes').value,
+          status: document.getElementById('ncr-status').value
+        };
+
+        const response = await axios.put(`${API_URL}/ncr-management/${id}`, data, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        Swal.fire({
+          icon: 'success',
+          title: 'สำเร็จ',
+          text: 'แก้ไข NCR เรียบร้อยแล้ว',
+          timer: 1500,
+          showConfirmButton: false
+        });
+
+        closeNCRModal();
+        await loadNCRList();
+
+      } catch (error) {
+        console.error('Error saving NCR:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: error.response?.data?.message || 'ไม่สามารถบันทึกข้อมูลได้'
+        });
+      }
+    }
+
+    // Close NCR
+    async function closeNCR(id) {
+      const result = await Swal.fire({
+        title: 'ยืนยันการปิด NCR',
+        text: 'คุณต้องการปิด NCR นี้หรือไม่?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'ปิด NCR',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#22c55e'
+      });
+
+      if (!result.isConfirmed) return;
+
+      try {
+        const token = localStorage.getItem('auth_token');
+        await axios.put(`${API_URL}/ncr-management/${id}/close`, {}, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        Swal.fire({
+          icon: 'success',
+          title: 'ปิด NCR เรียบร้อยแล้ว',
+          timer: 1500,
+          showConfirmButton: false
+        });
+
+        await loadNCRList();
+
+      } catch (error) {
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: error.response?.data?.message || 'ไม่สามารถปิด NCR ได้'
+        });
+      }
+    }
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

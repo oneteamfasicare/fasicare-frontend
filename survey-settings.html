@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตั้งค่าแบบสอบถาม - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal: #14B8A6;
+      --brand-teal-dark: #0D9488;
+      --brand-teal-light: #5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation (will be loaded by responsive-nav.js) -->
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <i class="fas fa-cog text-3xl text-blue-600"></i>
+          <div>
+            <h1 class="text-2xl font-bold text-gray-800">ตั้งค่าแบบสอบถามความพึงพอใจ</h1>
+            <p class="text-gray-600">จัดการคำถามและโครงสร้างแบบสอบถาม</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <a href="/dashboard-test.html" class="px-4 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition flex items-center gap-2">
+            <i class="fas fa-arrow-left"></i>
+            <span>กลับ Dashboard</span>
+          </a>
+
+          <button type="button" onclick="saveSettings()"
+            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+            <i class="fas fa-save"></i>
+            <span>บันทึก</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Messages (ยังคงไว้ได้ แต่จะไม่ใช้แล้ว) -->
+    <div id="alert-container"></div>
+
+    <!-- Loading State -->
+    <div id="loading" class="text-center py-12">
+      <i class="fas fa-spinner fa-spin text-4xl mb-4" style="color: var(--brand-teal);"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+
+    <!-- Settings Form -->
+    <div id="settings-form" class="hidden space-y-6">
+
+      <!-- SECTION 1: Overall Experience -->
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fas fa-star text-yellow-500"></i>
+          ส่วนที่ 1: ประสบการณ์โดยรวม
+        </h2>
+
+        <div class="space-y-4">
+          <!-- Q1 -->
+          <div class="border-l-4 border-blue-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 1: ความพึงพอใจโดยรวม (CSAT)
+            </label>
+            <textarea id="q1-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">โปรดประเมินความพึงพอใจโดยรวมของท่านต่อบริการที่ได้รับ</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q1-required" checked disabled class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ (Required)</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: ⭐ ระดับความพึงพอใจ 1-5 ดาว</p>
+          </div>
+
+          <!-- Q2 -->
+          <div class="border-l-4 border-green-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 2: Net Promoter Score (NPS)
+            </label>
+            <textarea id="q2-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ท่านมีแนวโน้มที่จะแนะนำบริการของเรามากน้อยเพียงใด?</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q2-required" checked disabled class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ (Required)</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: 🎯 คะแนน 0-10 (NPS Scale)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: Admin Service -->
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fas fa-headset text-purple-500"></i>
+          ส่วนที่ 2: บริการฝ่ายดูแลลูกค้า (Admin)
+        </h2>
+
+        <div class="space-y-4">
+          <!-- Q3 -->
+          <div class="border-l-4 border-purple-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 3: ความรวดเร็วในการตอบกลับ
+            </label>
+            <textarea id="q3-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ความรวดเร็วในการตอบกลับและประสานงาน</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q3-required" checked class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: ⭐ ระดับ 1-5 ดาว</p>
+          </div>
+
+          <!-- Q4 -->
+          <div class="border-l-4 border-purple-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 4: ความชัดเจนในการสื่อสาร
+            </label>
+            <textarea id="q4-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ความชัดเจนและเข้าใจง่ายของข้อมูล</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q4-required" checked class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: ⭐ ระดับ 1-5 ดาว</p>
+          </div>
+
+          <!-- Q5 -->
+          <div class="border-l-4 border-purple-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 5: ความสุภาพและเป็นมิตร
+            </label>
+            <textarea id="q5-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ความสุภาพและมารยาทของเจ้าหน้าที่</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q5-required" checked class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: ⭐ ระดับ 1-5 ดาว</p>
+          </div>
+
+          <!-- Q6 -->
+          <div class="border-l-4 border-purple-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 6: ปัญหาในการติดต่อ
+            </label>
+            <textarea id="q6-text" rows="2"
+              class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ท่านมีปัญหาในการติดต่อฝ่ายดูแลลูกค้าหรือไม่?</textarea>
+            <div class="mt-2">
+              <label class="inline-flex items-center">
+                <input type="checkbox" id="q6-required" class="form-checkbox h-5 w-5 text-blue-600" />
+                <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ</span>
+              </label>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">ประเภท: ✅ มี/ไม่มี + ช่องระบุปัญหา</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3 -->
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fas fa-tools text-orange-500"></i>
+          ส่วนที่ 3: บริการช่างเทคนิค
+        </h2>
+
+        <div class="space-y-4">
+          <div class="bg-orange-50 border-l-4 border-orange-500 p-4 mb-4">
+            <p class="text-sm text-gray-700">
+              <i class="fas fa-info-circle text-orange-600 mr-2"></i>
+              ส่วนนี้ใช้สำหรับประเมินบริการช่างเทคนิคที่ให้บริการซ่อม (คำถาม Q7-Q11)
+            </p>
+          </div>
+
+          <div class="border-l-4 border-orange-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 7-11: ประเมินบริการช่างเทคนิค
+            </label>
+            <p class="text-sm text-gray-600 mb-2">ความตรงต่อเวลา, ความรู้ความชำนาญ, ความเรียบร้อย, ความสุภาพ, สถานะการแก้ไข</p>
+            <p class="text-sm text-gray-500">ประเภท: ⭐ ระดับ 1-5 ดาว + สถานะการแก้ปัญหา</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4 -->
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fas fa-truck text-teal-500"></i>
+          ส่วนที่ 4: บริการขนส่งและติดตั้ง
+        </h2>
+
+        <div class="space-y-4">
+          <div class="bg-teal-50 border-l-4 border-teal-500 p-4 mb-4">
+            <p class="text-sm text-gray-700">
+              <i class="fas fa-info-circle text-teal-600 mr-2"></i>
+              ส่วนนี้ใช้สำหรับประเมินบริการขนส่งและติดตั้ง (คำถาม Q12-Q15)
+            </p>
+          </div>
+
+          <div class="border-l-4 border-teal-500 pl-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              คำถามที่ 12-15: ประเมินบริการขนส่ง/ติดตั้ง
+            </label>
+            <p class="text-sm text-gray-600 mb-2">ความตรงต่อเวลา, ความเรียบร้อย, การดูแลทรัพย์สิน, ความสุภาพ</p>
+            <p class="text-sm text-gray-500">ประเภท: ⭐ ระดับ 1-5 ดาว</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 5 -->
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fas fa-comment-dots text-indigo-500"></i>
+          ส่วนที่ 5: ข้อเสนอแนะเพิ่มเติม
+        </h2>
+
+        <div class="border-l-4 border-indigo-500 pl-4">
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            คำถามที่ 16: ข้อเสนอแนะ/ความคิดเห็นเพิ่มเติม
+          </label>
+          <textarea id="q16-text" rows="2"
+            class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">ข้อเสนอแนะ หรือความคิดเห็นเพิ่มเติม</textarea>
+          <div class="mt-2">
+            <label class="inline-flex items-center">
+              <input type="checkbox" id="q16-required" class="form-checkbox h-5 w-5 text-blue-600" />
+              <span class="ml-2 text-sm text-gray-600">จำเป็นต้องตอบ</span>
+            </label>
+          </div>
+          <p class="text-sm text-gray-500 mt-2">ประเภท: 📝 Text Area (ข้อความอิสระ)</p>
+        </div>
+      </div>
+
+      <!-- KPI Mapping Info -->
+      <div class="bg-blue-50 border-l-4 border-blue-600 p-6 rounded-lg">
+        <h3 class="text-lg font-bold text-blue-900 mb-3 flex items-center gap-2">
+          <i class="fas fa-chart-line"></i>
+          การคำนวณ KPI อัตโนมัติ
+        </h3>
+
+        <div class="grid md:grid-cols-2 gap-4 text-sm">
+          <div>
+            <strong class="text-blue-800">📊 ฝ่ายดูแลลูกค้า (Admin):</strong>
+            <ul class="list-disc list-inside text-gray-700 ml-4 mt-1">
+              <li>Admin Avg Score = AVG(Q3,Q4,Q5)</li>
+              <li>Admin Issue Rate = % Q6='มี'</li>
+            </ul>
+          </div>
+          <div>
+            <strong class="text-blue-800">🔧 ช่างเทคนิค:</strong>
+            <ul class="list-disc list-inside text-gray-700 ml-4 mt-1">
+              <li>Technician Quality = AVG(Q7,Q8,Q9,Q11)</li>
+              <li>First Fix Rate = % Q10='แก้ไขได้'</li>
+            </ul>
+          </div>
+          <div>
+            <strong class="text-blue-800">🚚 ขนส่ง/ติดตั้ง:</strong>
+            <ul class="list-disc list-inside text-gray-700 ml-4 mt-1">
+              <li>On-site Service Score = AVG(Q12-Q15)</li>
+              <li>On-time Rate = % Q12 ≥ 4</li>
+            </ul>
+          </div>
+          <div>
+            <strong class="text-blue-800">🏢 องค์กรโดยรวม:</strong>
+            <ul class="list-disc list-inside text-gray-700 ml-4 mt-1">
+              <li>Overall CSAT = Q1</li>
+              <li>Overall NPS = Q2</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom buttons -->
+      <div class="flex justify-end gap-4">
+        <button type="button" onclick="resetToDefault()"
+          class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition flex items-center gap-2">
+          <i class="fas fa-undo"></i>
+          <span>คืนค่าเริ่มต้น</span>
+        </button>
+
+        <button type="button" onclick="saveSettings()"
+          class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+          <i class="fas fa-save"></i>
+          <span>บันทึกการตั้งค่า</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+  <script>
+    const API_URL = '/api';
+    let currentSettings = null;
+
+    // ✅ Swal toast helper
+    const Toast = Swal.mixin({
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2800,
+      timerProgressBar: true
+    });
+
+    function swalToast(message, type='success') {
+      Toast.fire({ icon: type, title: message });
+    }
+
+    async function swalConfirm({ title, text, confirmText='ตกลง', cancelText='ยกเลิก', icon='question' }) {
+      const result = await Swal.fire({
+        title,
+        text,
+        icon,
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: cancelText,
+        reverseButtons: true
+      });
+      return result.isConfirmed;
+    }
+
+    function showLoading(title='กำลังทำรายการ...') {
+      Swal.fire({
+        title,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading()
+      });
+    }
+
+    function closeLoading() {
+      Swal.close();
+    }
+
+    // Default fallback
+    const DEFAULT_SETTINGS = {
+      questions: {
+        q1: { text: 'โปรดประเมินความพึงพอใจโดยรวมของท่านต่อบริการที่ได้รับ', required: true },
+        q2: { text: 'ท่านมีแนวโน้มที่จะแนะนำบริการของเรามากน้อยเพียงใด?', required: true },
+        q3: { text: 'ความรวดเร็วในการตอบกลับและประสานงาน', required: true },
+        q4: { text: 'ความชัดเจนและเข้าใจง่ายของข้อมูล', required: true },
+        q5: { text: 'ความสุภาพและมารยาทของเจ้าหน้าที่', required: true },
+        q6: { text: 'ท่านมีปัญหาในการติดต่อฝ่ายดูแลลูกค้าหรือไม่?', required: false },
+        q16:{ text: 'ข้อเสนอแนะ หรือความคิดเห็นเพิ่มเติม', required: false }
+      }
+    };
+
+    function showForm() {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('settings-form').classList.remove('hidden');
+    }
+
+    function applySettingsToForm(settings) {
+      const s = (settings && settings.questions) ? settings : DEFAULT_SETTINGS;
+
+      Object.keys(DEFAULT_SETTINGS.questions).forEach(qKey => {
+        const textField = document.getElementById(`${qKey}-text`);
+        const requiredField = document.getElementById(`${qKey}-required`);
+
+        if (textField) {
+          textField.value = (s.questions?.[qKey]?.text ?? DEFAULT_SETTINGS.questions[qKey].text);
+        }
+        if (requiredField) {
+          requiredField.checked = !!(s.questions?.[qKey]?.required);
+        }
+      });
+
+      // lock q1/q2 required
+      const q1r = document.getElementById('q1-required');
+      const q2r = document.getElementById('q2-required');
+      if (q1r) q1r.checked = true;
+      if (q2r) q2r.checked = true;
+    }
+
+    function handleAuthErrors(error) {
+      const status = error?.response?.status;
+      if (status === 401) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Session หมดอายุ',
+          text: 'กรุณาเข้าสู่ระบบใหม่',
+          confirmButtonText: 'ไปหน้า Login'
+        }).then(() => {
+          window.location.href = '/login-test.html';
+        });
+        return true;
+      }
+      if (status === 403) {
+        Swal.fire({
+          icon: 'error',
+          title: 'ไม่มีสิทธิ์เข้าถึง',
+          text: 'ระบบจะพากลับไปหน้า Dashboard',
+          confirmButtonText: 'ตกลง'
+        }).then(() => {
+          window.location.href = '/dashboard-test.html';
+        });
+        return true;
+      }
+      return false;
+    }
+
+    function validateBeforeSave() {
+      const keys = ['q1','q2','q3','q4','q5','q6','q16'];
+      for (const k of keys) {
+        const v = (document.getElementById(`${k}-text`)?.value || '').trim();
+        if (!v) {
+          swalToast(`กรุณากรอกข้อความคำถาม ${k.toUpperCase()} ให้ครบ`, 'error');
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user.email) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'กรุณาเข้าสู่ระบบก่อน',
+          confirmButtonText: 'ไปหน้า Login'
+        }).then(() => {
+          window.location.href = '/login-test.html';
+        });
+        return false;
+      }
+
+      if (!['admin', 'manager'].includes(user.role)) {
+        Swal.fire({
+          icon: 'error',
+          title: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้',
+          confirmButtonText: 'กลับ Dashboard'
+        }).then(() => {
+          window.location.href = '/dashboard-test.html';
+        });
+        return false;
+      }
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // ✅ Load from /api/surveysetting
+    async function loadSettings() {
+      try {
+        showLoading('กำลังโหลดข้อมูล...');
+        const response = await axios.get(`${API_URL}/surveysetting`);
+        const payload = response.data;
+
+        if (!payload || payload.success !== true) {
+          throw new Error(payload?.message || 'Load settings failed');
+        }
+
+        currentSettings = payload.data || DEFAULT_SETTINGS;
+        applySettingsToForm(currentSettings);
+        showForm();
+        closeLoading();
+        swalToast('โหลดข้อมูลเรียบร้อย', 'success');
+      } catch (error) {
+        console.error('Error loading settings:', error);
+        closeLoading();
+        if (handleAuthErrors(error)) return;
+
+        const msg = error?.response?.data?.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล';
+        swalToast(msg, 'error');
+
+        applySettingsToForm(DEFAULT_SETTINGS);
+        showForm();
+      }
+    }
+
+    // ✅ Save to /api/surveysetting (PUT)
+    async function saveSettings() {
+      try {
+        if (!validateBeforeSave()) return;
+
+        const ok = await swalConfirm({
+          title: 'ยืนยันการบันทึก?',
+          text: 'ต้องการบันทึกการตั้งค่าแบบสอบถามนี้ลงระบบหรือไม่',
+          confirmText: 'บันทึก',
+          cancelText: 'ยกเลิก',
+          icon: 'question'
+        });
+        if (!ok) return;
+
+        const settings = {
+          questions: {
+            // lock q1/q2 required
+            q1: { text: document.getElementById('q1-text').value.trim(), required: true },
+            q2: { text: document.getElementById('q2-text').value.trim(), required: true },
+
+            q3: { text: document.getElementById('q3-text').value.trim(), required: document.getElementById('q3-required').checked },
+            q4: { text: document.getElementById('q4-text').value.trim(), required: document.getElementById('q4-required').checked },
+            q5: { text: document.getElementById('q5-text').value.trim(), required: document.getElementById('q5-required').checked },
+            q6: { text: document.getElementById('q6-text').value.trim(), required: document.getElementById('q6-required').checked },
+            q16:{ text: document.getElementById('q16-text').value.trim(), required: document.getElementById('q16-required').checked }
+          }
+        };
+
+        showLoading('กำลังบันทึก...');
+        const response = await axios.put(`${API_URL}/surveysetting`, settings);
+        const payload = response.data;
+        closeLoading();
+
+        if (payload && payload.success === true) {
+          currentSettings = payload.data || settings;
+          applySettingsToForm(currentSettings);
+          Swal.fire({
+            icon: 'success',
+            title: 'บันทึกเรียบร้อย',
+            text: 'บันทึกการตั้งค่าแบบสอบถามเรียบร้อยแล้ว',
+            timer: 1800,
+            showConfirmButton: false
+          });
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'บันทึกไม่สำเร็จ',
+            text: payload?.message || 'เกิดข้อผิดพลาดในการบันทึก',
+            confirmButtonText: 'ตกลง'
+          });
+        }
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        closeLoading();
+        if (handleAuthErrors(error)) return;
+
+        const msg = error?.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล';
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: msg,
+          confirmButtonText: 'ตกลง'
+        });
+      }
+    }
+
+    async function resetToDefault() {
+      const ok = await swalConfirm({
+        title: 'คืนค่าเริ่มต้น?',
+        text: 'ต้องการคืนค่าเริ่มต้นของแบบสอบถามหรือไม่',
+        confirmText: 'คืนค่า',
+        cancelText: 'ยกเลิก',
+        icon: 'warning'
+      });
+      if (!ok) return;
+
+      applySettingsToForm(DEFAULT_SETTINGS);
+      swalToast('คืนค่าเริ่มต้นแล้ว (กด "บันทึก" เพื่อยืนยัน)', 'success');
+    }
+
+    // init
+    if (checkAuth()) {
+      loadSettings();
+    }
+        window.addEventListener('DOMContentLoaded', () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+
+      if (checkAuth()) {
+        loadSurveys();
+      }
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คะแนนพนักงาน - Fasicare Service Desk</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal: #009688;
+      --brand-teal-dark: #00796B;
+      --brand-teal-light: #B2DFDB;
+    }
+  </style>
+  <script src="/js/role-auth.js"></script>
+</head>
+<body class="bg-gray-50">
+  <!-- Loading State -->
+  <div id="loading" class="fixed inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50">
+    <div class="text-center">
+      <i class="fas fa-spinner fa-spin text-4xl text-teal-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="main-content" class="hidden">
+    <!-- Navigation -->
+    <nav id="nav-placeholder"></nav>
+
+    <!-- Page Content -->
+    <div class="max-w-7xl mx-auto px-4 py-8">
+      <!-- Header -->
+      <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+        <div class="flex items-center justify-between flex-wrap gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+              <i class="fas fa-star text-yellow-500"></i>
+              <span id="page-title">คะแนนพนักงาน</span>
+            </h1>
+            <p class="text-gray-600 text-sm mt-1">ประเมินประสิทธิภาพจากระยะเวลาทำงานตาม SLA</p>
+          </div>
+          <div id="admin-controls" class="flex gap-2">
+            <select id="role-filter" class="px-4 py-2 border rounded-lg text-sm">
+              <option value="">ทุกแผนก</option>
+              <option value="technician">ช่างซ่อม</option>
+              <option value="warehouse">คลังสินค้า</option>
+              <option value="transport">ขนส่ง</option>
+            </select>
+            <button onclick="loadData()" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700">
+              <i class="fas fa-sync-alt"></i> รีเฟรช
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-lg shadow-sm p-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-gray-600 text-sm">ทั้งหมด</p>
+              <p id="stat-total" class="text-2xl font-bold text-gray-800">0</p>
+            </div>
+            <i class="fas fa-users text-3xl text-gray-400"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-gray-600 text-sm">เกรด A</p>
+              <p id="stat-a" class="text-2xl font-bold text-green-600">0</p>
+            </div>
+            <i class="fas fa-trophy text-3xl text-green-400"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-gray-600 text-sm">เกรด B-C</p>
+              <p id="stat-bc" class="text-2xl font-bold text-blue-600">0</p>
+            </div>
+            <i class="fas fa-medal text-3xl text-blue-400"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-gray-600 text-sm">ไม่ผ่าน SLA</p>
+              <p id="stat-fail" class="text-2xl font-bold text-red-600">0</p>
+            </div>
+            <i class="fas fa-exclamation-triangle text-3xl text-red-400"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Employee Cards -->
+      <div id="employee-cards" class="grid grid-cols-1 gap-4">
+        <!-- Cards will be rendered here -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden bg-white rounded-lg shadow-sm p-12 text-center">
+        <i class="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
+        <p class="text-gray-500 text-lg">ไม่พบข้อมูลพนักงาน</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timeline Modal -->
+  <div id="modal-timeline" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+      <div class="p-6 border-b flex items-center justify-between">
+        <h3 class="text-xl font-bold text-gray-800">Timeline รายละเอียด</h3>
+        <button onclick="closeTimeline()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <div id="timeline-content" class="p-6 overflow-y-auto max-h-[calc(90vh-80px)]">
+        <!-- Timeline content here -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let allEmployees = [];
+    let currentUser = null;
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Check authentication - support both 'token' and 'auth_token'
+      const token = localStorage.getItem('token') || localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+      
+      if (!token || !userStr) {
+        window.location.href = '/login-test.html';
+        return;
+      }
+
+      currentUser = JSON.parse(userStr);
+      
+      // Update page title and controls based on role
+      const isAdminOrManager = ['admin', 'manager'].includes(currentUser.role);
+      if (!isAdminOrManager) {
+        document.getElementById('page-title').textContent = 'คะแนนของฉัน';
+        const adminControls = document.getElementById('admin-controls');
+        if (adminControls) adminControls.classList.add('hidden');
+      }
+
+      // Load data (backend will handle role-based filtering)
+      await loadData();
+      
+      // Initialize navigation
+      if (typeof initResponsiveNav === 'function') {
+        initResponsiveNav();
+      }
+      
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('main-content').classList.remove('hidden');
+    });
+
+    // Role filter
+    document.getElementById('role-filter')?.addEventListener('change', renderCards);
+
+    // Load data
+    async function loadData() {
+      try {
+        const token = localStorage.getItem('token') || localStorage.getItem('auth_token');
+        const response = await axios.get(`${API_URL}/employee-scores`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        allEmployees = response.data.data || [];
+        updateStats();
+        renderCards();
+      } catch (error) {
+        console.error('Error loading data:', error);
+        Swal.fire('เกิดข้อผิดพลาด', error.response?.data?.message || 'ไม่สามารถโหลดข้อมูลได้', 'error');
+      }
+    }
+
+    // Update stats
+    function updateStats() {
+      const total = allEmployees.length;
+      const gradeA = allEmployees.filter(e => e.avg_grade === 'A').length;
+      const gradeBC = allEmployees.filter(e => ['B', 'C'].includes(e.avg_grade)).length;
+      const fail = allEmployees.filter(e => ['D', 'F'].includes(e.avg_grade)).length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-a').textContent = gradeA;
+      document.getElementById('stat-bc').textContent = gradeBC;
+      document.getElementById('stat-fail').textContent = fail;
+    }
+
+    // Render cards
+    function renderCards() {
+      const roleFilter = document.getElementById('role-filter').value;
+      const filtered = roleFilter 
+        ? allEmployees.filter(e => e.role === roleFilter)
+        : allEmployees;
+
+      const container = document.getElementById('employee-cards');
+      const emptyState = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = filtered.map(emp => createEmployeeCard(emp)).join('');
+    }
+
+    // Create employee card
+    function createEmployeeCard(emp) {
+      const gradeColors = {
+        'A': 'bg-green-100 text-green-800 border-green-300',
+        'B': 'bg-blue-100 text-blue-800 border-blue-300',
+        'C': 'bg-yellow-100 text-yellow-800 border-yellow-300',
+        'D': 'bg-orange-100 text-orange-800 border-orange-300',
+        'F': 'bg-red-100 text-red-800 border-red-300'
+      };
+
+      // Calculate average grade
+      const maxCount = Math.max(emp.grade_a_count || 0, emp.grade_b_count || 0, emp.grade_c_count || 0, emp.grade_d_count || 0, emp.grade_fail_count || 0);
+      let avgGrade;
+      if ((emp.grade_a_count || 0) === maxCount) avgGrade = 'A';
+      else if ((emp.grade_b_count || 0) === maxCount) avgGrade = 'B';
+      else if ((emp.grade_c_count || 0) === maxCount) avgGrade = 'C';
+      else if ((emp.grade_d_count || 0) === maxCount) avgGrade = 'D';
+      else avgGrade = 'F';
+
+      const gradeColor = gradeColors[avgGrade] || gradeColors['F'];
+      const avgDays = emp.avg_duration_days ? parseFloat(emp.avg_duration_days).toFixed(1) : '0.0';
+
+      return `
+        <div class="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center">
+                  <i class="fas fa-user text-teal-600 text-xl"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-gray-800">${emp.employee_name || emp.full_name}</h3>
+                  <p class="text-sm text-gray-600">${getRoleLabel(emp.role)}</p>
+                </div>
+              </div>
+              <div class="px-4 py-2 rounded-full border-2 font-bold text-lg ${gradeColor}">
+                ${avgGrade || 'N/A'}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+              <div class="text-center p-3 bg-gray-50 rounded-lg">
+                <p class="text-2xl font-bold text-gray-800">${emp.total_tickets || 0}</p>
+                <p class="text-xs text-gray-600">Tickets</p>
+              </div>
+              <div class="text-center p-3 bg-green-50 rounded-lg">
+                <p class="text-2xl font-bold text-green-600">${emp.grade_a_count || 0}</p>
+                <p class="text-xs text-gray-600">เกรด A</p>
+              </div>
+              <div class="text-center p-3 bg-blue-50 rounded-lg">
+                <p class="text-2xl font-bold text-blue-600">${(emp.grade_b_count || 0) + (emp.grade_c_count || 0)}</p>
+                <p class="text-xs text-gray-600">เกรด B-C</p>
+              </div>
+              <div class="text-center p-3 bg-red-50 rounded-lg">
+                <p class="text-2xl font-bold text-red-600">${(emp.grade_d_count || 0) + (emp.grade_fail_count || 0)}</p>
+                <p class="text-xs text-gray-600">ไม่ผ่าน</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-sm text-gray-600 mb-4">
+              <span><i class="fas fa-clock mr-1"></i> ค่าเฉลี่ย: ${avgDays} วัน</span>
+              <span><i class="fas fa-percentage mr-1"></i> ผ่าน: ${emp.pass_rate ? parseFloat(emp.pass_rate).toFixed(1) : 0}%</span>
+            </div>
+
+            <button onclick="viewTickets(${emp.employee_id})" 
+              class="w-full px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors">
+              <i class="fas fa-list mr-2"></i> ดูรายการ Tickets
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Role labels
+    function getRoleLabel(role) {
+      const labels = {
+        'technician': 'ช่างซ่อม',
+        'warehouse': 'คลังสินค้า',
+        'transport': 'ขนส่ง',
+        'installer': 'ติดตั้ง'
+      };
+      return labels[role] || role;
+    }
+
+    // View tickets
+    async function viewTickets(userId) {
+      try {
+        const token = localStorage.getItem('token') || localStorage.getItem('auth_token');
+        const response = await axios.get(`${API_URL}/employee-scores/${userId}/tickets`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        // API returns { success, data: { employee, summary, tickets } }
+        const tickets = response.data.data?.tickets || [];
+        
+        if (tickets.length === 0) {
+          Swal.fire('ไม่พบข้อมูล', 'ยังไม่มี Tickets สำหรับพนักงานคนนี้', 'info');
+          return;
+        }
+
+        showTicketsModal(tickets);
+      } catch (error) {
+        console.error('Error loading tickets:', error);
+        Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูล Tickets ได้', 'error');
+      }
+    }
+
+    // Show tickets modal
+    function showTicketsModal(tickets) {
+      const gradeColors = {
+        'A': 'bg-green-100 text-green-800',
+        'B': 'bg-blue-100 text-blue-800',
+        'C': 'bg-yellow-100 text-yellow-800',
+        'D': 'bg-orange-100 text-orange-800',
+        'F': 'bg-red-100 text-red-800'
+      };
+
+      const content = `
+        <div class="space-y-3">
+          ${tickets.map(t => `
+            <div class="border rounded-lg p-4 hover:bg-gray-50">
+              <div class="flex items-start justify-between mb-2">
+                <div>
+                  <p class="font-bold text-gray-800">${t.ticket_number}</p>
+                  <p class="text-sm text-gray-600">${t.product_name || '-'}</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-sm font-bold ${gradeColors[t.sla_grade] || gradeColors['F']}">
+                  ${t.sla_grade}
+                </span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-sm text-gray-600 mb-3">
+                <div><i class="fas fa-calendar mr-1"></i> ${formatDate(t.assigned_at)}</div>
+                <div><i class="fas fa-clock mr-1"></i> ${t.duration_days} วัน</div>
+              </div>
+              <button onclick="viewTimeline('${t.ticket_number}')" 
+                class="text-sm text-teal-600 hover:text-teal-800">
+                <i class="fas fa-stream mr-1"></i> ดู Timeline
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      Swal.fire({
+        title: 'รายการ Tickets',
+        html: content,
+        width: '600px',
+        showCloseButton: true,
+        showConfirmButton: false
+      });
+    }
+
+    // View timeline
+    async function viewTimeline(ticketNumber) {
+      try {
+        Swal.close();
+        const token = localStorage.getItem('token') || localStorage.getItem('auth_token');
+        
+        console.log('[Timeline] Fetching timeline for:', ticketNumber);
+        console.log('[Timeline] Token:', token ? 'Present' : 'Missing');
+        
+        const response = await axios.get(`${API_URL}/employee-scores/timeline/${ticketNumber}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        console.log('[Timeline] Response:', response.data);
+        
+        // API returns { success, data: { ticket, score, timeline } }
+        const data = response.data.data || {};
+        const timeline = data.timeline || [];
+        
+        console.log('[Timeline] Timeline array length:', timeline.length);
+        
+        if (timeline.length === 0) {
+          Swal.fire('ไม่พบข้อมูล', 'ไม่มีข้อมูล Timeline สำหรับ Ticket นี้', 'info');
+          return;
+        }
+        
+        renderTimeline(ticketNumber, timeline, data);
+      } catch (error) {
+        console.error('[Timeline] Error details:', error);
+        console.error('[Timeline] Error response:', error.response?.data);
+        Swal.fire('เกิดข้อผิดพลาด', error.response?.data?.message || 'ไม่สามารถโหลด Timeline ได้', 'error');
+      }
+    }
+
+    // Render timeline
+    function renderTimeline(ticketNumber, timeline, data) {
+      const ticket = data?.ticket || {};
+      const score = data?.score || {};
+      
+      const gradeColors = {
+        'A': 'bg-green-100 text-green-800',
+        'B': 'bg-blue-100 text-blue-800',
+        'C': 'bg-yellow-100 text-yellow-800',
+        'D': 'bg-orange-100 text-orange-800',
+        'FAIL': 'bg-red-100 text-red-800'
+      };
+      
+      const content = `
+        <div class="mb-4 p-4 bg-teal-50 rounded-lg">
+          <p class="font-bold text-gray-800">Ticket: ${ticketNumber}</p>
+          <p class="text-sm text-gray-600 mb-2">${ticket.product_name || ''}</p>
+          ${score.sla_grade ? `
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-full text-sm font-bold ${gradeColors[score.sla_grade] || gradeColors['FAIL']}">
+                เกรด ${score.sla_grade}
+              </span>
+              <span class="text-sm text-gray-600">คะแนน: ${score.score_points}</span>
+              <span class="text-sm text-gray-600">ระยะเวลา: ${score.duration_days} วัน</span>
+            </div>
+          ` : ''}
+        </div>
+        <div class="relative border-l-4 border-teal-200 pl-6 space-y-6">
+          ${timeline.map((step, index) => `
+            <div class="relative">
+              <div class="absolute -left-8 w-6 h-6 rounded-full bg-teal-500 border-4 border-white"></div>
+              <div class="bg-gray-50 rounded-lg p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <p class="font-bold text-gray-800">${step.label}</p>
+                  ${step.duration_from_previous_days ? `
+                    <span class="text-sm text-gray-600">
+                      <i class="fas fa-clock mr-1"></i>
+                      ${step.duration_from_previous_days.toFixed(2)} วัน
+                    </span>
+                  ` : ''}
+                </div>
+                <p class="text-sm text-gray-600 mb-1">
+                  <i class="fas fa-user mr-1"></i> ${step.user || 'ระบบ'}
+                </p>
+                <p class="text-xs text-gray-500">
+                  ${formatDateTime(step.timestamp)}
+                </p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('timeline-content').innerHTML = content;
+      document.getElementById('modal-timeline').classList.remove('hidden');
+    }
+
+    function closeTimeline() {
+      document.getElementById('modal-timeline').classList.add('hidden');
+    }
+
+    // Format date
+    function formatDate(dateStr) {
+      if (!dateStr) return '-';
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
+
+    function formatDateTime(dateStr) {
+      if (!dateStr) return '-';
+      const date = new Date(dateStr);
+      return date.toLocaleString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+  </script>
+  
+  <!-- Load Navigation Last -->
+  <script src="/js/responsive-nav.js"></script>
+</body>
+</html>
+<!-- Version: 1.0.1 - Timeline Fix -->

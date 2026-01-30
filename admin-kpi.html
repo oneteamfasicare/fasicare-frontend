@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KPI แผนก Admin Service - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/th.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+  <script src="/js/responsive-nav.js" defer></script>
+  <script src="/js/permission-check.js" defer></script>
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50">
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto px-4 py-8">
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-lg bg-teal-50 flex items-center justify-center border">
+            <i class="fa-solid fa-heart-pulse text-2xl" style="color:var(--brand-teal)"></i>
+          </div>
+          <div>
+            <h1 class="text-2xl font-bold" style="color: var(--brand-teal);">KPI แผนก Admin Service</h1>
+            <p class="text-gray-600">วัดประสิทธิภาพการทำงานของแผนกดูแลลูกค้า • We're your healthy mate</p>
+          </div>
+        </div>
+        <a href="/dashboard-test.html" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition flex items-center gap-2">
+          <i class="fas fa-arrow-left"></i>
+          <span>กลับ Dashboard</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">ช่วงเวลา</label>
+          <select id="date-range"
+                  class="w-full px-4 py-2 border rounded-lg focus:ring-2"
+                  style="--tw-ring-color: var(--brand-teal);"
+                  onchange="handleDateRangeChange()">
+            <option value="current-month">เดือนปัจจุบัน</option>
+            <option value="last-7-days">7 วันล่าสุด</option>
+            <option value="last-30-days">30 วันล่าสุด</option>
+            <option value="custom">กำหนดเอง</option>
+          </select>
+        </div>
+
+        <div id="custom-date-container" class="hidden md:col-span-2">
+          <label class="block text-sm font-medium text-gray-700 mb-2">เลือกช่วงวันที่</label>
+          <input id="custom-date-range" type="text" placeholder="เลือกวันที่..."
+                 class="w-full px-4 py-2 border rounded-lg focus:ring-2"
+                 style="--tw-ring-color: var(--brand-teal);">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Admin</label>
+          <select id="admin-filter"
+                  class="w-full px-4 py-2 border rounded-lg focus:ring-2"
+                  style="--tw-ring-color: var(--brand-teal);"
+                  onchange="loadAllKPIs()">
+            <option value="">ทั้งหมด (Overall)</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button onclick="loadAllKPIs()"
+                  class="w-full px-4 py-2 text-white rounded-lg transition flex items-center justify-center gap-2"
+                  style="background-color: var(--brand-teal);"
+                  onmouseover="this.style.backgroundColor='var(--brand-teal-dark)'"
+                  onmouseout="this.style.backgroundColor='var(--brand-teal)'">
+            <i class="fas fa-sync-alt"></i>
+            <span>อัพเดตข้อมูล</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 text-xs text-gray-500">
+        * หน้านี้ดึงข้อมูลจริงจาก API
+      </div>
+    </div>
+
+    <div id="loading" class="text-center py-12 hidden">
+      <i class="fas fa-spinner fa-spin text-4xl mb-4" style="color: var(--brand-teal);"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+
+    <div id="error-box" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 mb-6 text-sm"></div>
+
+    <div id="kpi-content" class="hidden">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer" onclick="showDetailModal('response-time')">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-medium text-gray-600">KPI-A1: Response Time</div>
+            <i class="fas fa-clock text-purple-600"></i>
+          </div>
+          <div class="text-3xl font-bold text-gray-800" id="kpi-a1-value">0</div>
+          <div class="text-sm text-gray-500">ชั่วโมง (เฉลี่ย)</div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer" onclick="showDetailModal('ticket-handled')">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-medium text-gray-600">KPI-A2: Ticket Handled</div>
+            <i class="fas fa-clipboard-list text-blue-600"></i>
+          </div>
+          <div class="text-3xl font-bold text-gray-800" id="kpi-a2-value">0</div>
+          <div class="text-sm text-gray-500">เคส</div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer" onclick="showDetailModal('reassign-rate')">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-medium text-gray-600">KPI-A3: Reassign Rate</div>
+            <i class="fas fa-exchange-alt text-orange-600"></i>
+          </div>
+          <div class="text-3xl font-bold text-gray-800" id="kpi-a3-value">0%</div>
+          <div class="text-sm text-gray-500">อัตราการเปลี่ยนช่าง</div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer" onclick="showDetailModal('survey-score')">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-medium text-gray-600">KPI-A4: Survey Score</div>
+            <i class="fas fa-star text-yellow-600"></i>
+          </div>
+          <div class="text-3xl font-bold text-gray-800" id="kpi-a4-value">0</div>
+          <div class="text-sm text-gray-500">/ 5.0 ดาว</div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer" onclick="showDetailModal('no-response')">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-sm font-medium text-gray-600">No-Response Rate</div>
+            <i class="fas fa-user-slash text-red-600"></i>
+          </div>
+          <div class="text-3xl font-bold text-gray-800" id="kpi-no-response">0%</div>
+          <div class="text-sm text-gray-500">ไม่ตอบแบบสอบถาม</div>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg shadow-md p-8 mb-6">
+        <div class="text-center">
+          <h2 class="text-xl font-bold mb-2">KPI-A5: Admin KPI Score รวม</h2>
+          <p class="text-blue-100 mb-6">คะแนนประสิทธิภาพโดยรวม (ระบบ 60% + Survey 40%)</p>
+          <div class="text-6xl font-bold mb-4" id="kpi-a5-value">0</div>
+          <div class="text-2xl">/ 100 คะแนน</div>
+          <div class="mt-6 bg-white/20 rounded-full h-4 overflow-hidden">
+            <div id="kpi-a5-progress" class="bg-white h-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow-md p-6">
+          <h3 class="text-lg font-bold text-gray-800 mb-4">
+            <i class="fas fa-chart-line text-purple-600 mr-2"></i>
+            แนวโน้ม Response Time
+          </h3>
+          <canvas id="chart-response-time"></canvas>
+          <div class="text-xs text-gray-500 mt-2">* series จะว่างถ้า backend ยังไม่ได้ส่ง trend</div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6">
+          <h3 class="text-lg font-bold text-gray-800 mb-4">
+            <i class="fas fa-chart-bar text-blue-600 mr-2"></i>
+            จำนวนเคสแต่ละ Admin
+          </h3>
+          <canvas id="chart-ticket-handled"></canvas>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6">
+          <h3 class="text-lg font-bold text-gray-800 mb-4">
+            <i class="fas fa-chart-bar text-orange-600 mr-2"></i>
+            Reassign Rate แต่ละ Admin
+          </h3>
+          <canvas id="chart-reassign-rate"></canvas>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6">
+          <h3 class="text-lg font-bold text-gray-800 mb-4">
+            <i class="fas fa-chart-line text-yellow-600 mr-2"></i>
+            แนวโน้มคะแนน Survey
+          </h3>
+          <canvas id="chart-survey-score"></canvas>
+          <div class="text-xs text-gray-500 mt-2">* series จะว่างถ้า backend ยังไม่ได้ส่ง trend</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="detail-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden">
+      <div class="flex items-center justify-between p-6 border-b">
+        <h3 class="text-xl font-bold text-gray-800" id="modal-title">รายละเอียด</h3>
+        <button onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-2xl"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto max-h-[calc(90vh-120px)]" id="modal-content"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+    const API = axios.create({ baseURL: API_BASE, withCredentials: true, timeout: 20000 });
+
+    const ENDPOINTS = {
+      admins: '/api/users/role',
+      rt:     '/api/kpi/admin/admin/response-time',
+      th:     '/api/kpi/admin/admin/ticket-handled',
+      rr:     '/api/kpi/admin/admin/reassign-rate',
+      sv:     '/api/kpi/admin/admin/survey-score',
+      sum:    '/api/kpi/admin/admin/summary'
+    };
+
+    function swalError(message) {
+      if (window.Swal) {
+        return Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: message || 'เกิดข้อผิดพลาด', confirmButtonText: 'ตกลง' });
+      }
+      alert(message || 'เกิดข้อผิดพลาด');
+    }
+
+    function swalLoading(title='กำลังโหลด...') {
+      if (!window.Swal) return;
+      Swal.fire({ title, allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
+    }
+
+    function swalClose() { if (window.Swal) Swal.close(); }
+
+    function pad2(n){ return String(n).padStart(2,'0'); }
+    function toLocalDate(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    function fmtDateYMD(d){
+      const x = toLocalDate(d);
+      return `${x.getFullYear()}-${pad2(x.getMonth()+1)}-${pad2(x.getDate())}`;
+    }
+
+    let kpiData = {};
+    let charts = {};
+    let flatpickrInstance = null;
+    let customDates = { start: null, end: null };
+
+    function initFlatpickr() {
+      flatpickrInstance = flatpickr("#custom-date-range", {
+        mode: "range",
+        dateFormat: "d/m/Y",
+        locale: "th",
+        onChange: function(selectedDates) {
+          if (selectedDates.length === 2) {
+            customDates.start = selectedDates[0];
+            customDates.end = selectedDates[1];
+            loadAllKPIs();
+          }
+        }
+      });
+    }
+
+    function handleDateRangeChange() {
+      const rangeSelect = document.getElementById('date-range').value;
+      const customContainer = document.getElementById('custom-date-container');
+      if (rangeSelect === 'custom') {
+        customContainer.classList.remove('hidden');
+        if (!flatpickrInstance) initFlatpickr();
+      } else {
+        customContainer.classList.add('hidden');
+        customDates = { start: null, end: null };
+        loadAllKPIs();
+      }
+    }
+
+    function getDateRangeParams() {
+      const rangeSelect = document.getElementById('date-range').value;
+      const now = new Date();
+      let startDate, endDate;
+
+      if (rangeSelect === 'custom' && customDates.start && customDates.end) {
+        startDate = customDates.start;
+        endDate = customDates.end;
+      } else {
+        switch(rangeSelect) {
+          case 'current-month':
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            break;
+          case 'last-7-days':
+            startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            endDate = now;
+            break;
+          case 'last-30-days':
+            startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+            endDate = now;
+            break;
+          default:
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = now;
+        }
+      }
+
+      return { start_date: fmtDateYMD(startDate), end_date: fmtDateYMD(endDate) };
+    }
+
+    function setLoading(isLoading){
+      const loading = document.getElementById('loading');
+      const content = document.getElementById('kpi-content');
+      if (isLoading){
+        loading.classList.remove('hidden');
+        content.classList.add('hidden');
+      } else {
+        loading.classList.add('hidden');
+      }
+    }
+
+    function clearError(){
+      const box = document.getElementById('error-box');
+      box.classList.add('hidden');
+      box.textContent = '';
+    }
+
+    async function fetchAdmins(){
+      const params = { role: 'admin', is_active: 'active', limit: 500 };
+      const { data } = await API.get(ENDPOINTS.admins, { params });
+      if (!data || data.success === false) throw new Error(data?.message || 'โหลดรายชื่อ Admin ไม่สำเร็จ');
+      return data.users || [];
+    }
+
+    async function fetchKPIs(params){
+      const [rt, th, rr, sv, sm] = await Promise.all([
+        API.get(ENDPOINTS.rt,  { params }),
+        API.get(ENDPOINTS.th,  { params }),
+        API.get(ENDPOINTS.rr,  { params }),
+        API.get(ENDPOINTS.sv,  { params }),
+        API.get(ENDPOINTS.sum, { params })
+      ]);
+
+      if (rt.data?.success === false) throw new Error(rt.data?.message || 'Response Time API error');
+      if (th.data?.success === false) throw new Error(th.data?.message || 'Ticket Handled API error');
+      if (rr.data?.success === false) throw new Error(rr.data?.message || 'Reassign Rate API error');
+      if (sv.data?.success === false) throw new Error(sv.data?.message || 'Survey Score API error');
+      if (sm.data?.success === false) throw new Error(sm.data?.message || 'Summary API error');
+
+      return {
+        responseTime: rt.data.data || {},
+        ticketHandled: th.data.data || {},
+        reassignRate: rr.data.data || {},
+        surveyScore: sv.data.data || {},
+        summary: sm.data.data || {}
+      };
+    }
+
+    function updateKPICards() {
+      document.getElementById('kpi-a1-value').textContent = Number(kpiData.responseTime?.avg_response_time_hours || 0).toFixed(2);
+      document.getElementById('kpi-a2-value').textContent = Number(kpiData.ticketHandled?.total_tickets || 0);
+      document.getElementById('kpi-a3-value').textContent = Number(kpiData.reassignRate?.reassign_rate_percent || 0).toFixed(1) + '%';
+      document.getElementById('kpi-a4-value').textContent = Number(kpiData.surveyScore?.avg_survey_score || 0).toFixed(2);
+      document.getElementById('kpi-no-response').textContent = Number(kpiData.surveyScore?.no_response_rate_percent || 0).toFixed(1) + '%';
+
+      const kpiScore = Number(kpiData.summary?.kpi_score || 0);
+      document.getElementById('kpi-a5-value').textContent = kpiScore.toFixed(0);
+      document.getElementById('kpi-a5-progress').style.width = Math.max(0, Math.min(100, kpiScore)) + '%';
+    }
+
+    function updateCharts() {
+      Object.values(charts).forEach(c => c?.destroy?.());
+
+      const rtSeries = (kpiData.responseTime?.series || []);
+      const svSeries = (kpiData.surveyScore?.series || []);
+
+      charts.responseTime = new Chart(document.getElementById('chart-response-time').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: rtSeries.map(x => x.date),
+          datasets: [{
+            label: 'Response Time (hrs)',
+            data: rtSeries.map(x => Number(Number(x.value || 0).toFixed(2))),
+            tension: 0.35,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          onClick: (e, items) => { if (items.length>0) showDetailModal('response-time'); },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const byA = (kpiData.ticketHandled?.by_admin || []);
+      charts.ticketHandled = new Chart(document.getElementById('chart-ticket-handled').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: byA.map(a => a.admin_name),
+          datasets: [{ label: 'จำนวนเคส', data: byA.map(a => Number(a.ticket_count || 0)) }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          onClick: (e, items) => { if (items.length>0) showDetailModal('ticket-handled'); }
+        }
+      });
+
+      const rrA = (kpiData.reassignRate?.by_admin || []);
+      charts.reassignRate = new Chart(document.getElementById('chart-reassign-rate').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: rrA.map(a => a.admin_name),
+          datasets: [{ label: 'Reassign Rate (%)', data: rrA.map(a => Number(a.reassign_rate_percent || 0)) }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          onClick: (e, items) => { if (items.length>0) showDetailModal('reassign-rate'); },
+          scales: { y: { beginAtZero: true, max: 20 } }
+        }
+      });
+
+      charts.surveyScore = new Chart(document.getElementById('chart-survey-score').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: svSeries.map(x => x.date),
+          datasets: [{
+            label: 'Survey Score',
+            data: svSeries.map(x => Number(Number(x.value || 0).toFixed(2))),
+            tension: 0.35,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          scales: { y: { min: 0, max: 5 } },
+          onClick: (e, items) => { if (items.length>0) showDetailModal('survey-score'); }
+        }
+      });
+    }
+
+    function showDetailModal(type) {
+      const modal = document.getElementById('detail-modal');
+      const title = document.getElementById('modal-title');
+      const content = document.getElementById('modal-content');
+      let html = '';
+
+      switch(type) {
+        case 'response-time': {
+          title.textContent = 'รายละเอียด Response Time';
+          const rows = kpiData.responseTime?.details || [];
+          html = '<table class="w-full text-sm"><thead><tr class="bg-gray-100"><th class="p-2 text-left">Ticket</th><th class="p-2 text-left">ลูกค้า</th><th class="p-2 text-right">ชั่วโมง</th></tr></thead><tbody>';
+          rows.forEach(d => {
+            html += `<tr class="border-b"><td class="p-2 font-mono">${d.ticket_number || '-'}</td><td class="p-2">${d.customer_name || '-'}</td><td class="p-2 text-right">${(d.hours ?? '-')}</td></tr>`;
+          });
+          html += '</tbody></table>';
+          break;
+        }
+
+        case 'ticket-handled': {
+          title.textContent = 'รายละเอียดเคสที่รับผิดชอบ';
+          const rows = kpiData.ticketHandled?.by_admin || [];
+          html = '<table class="w-full text-sm"><thead><tr class="bg-gray-100"><th class="p-2 text-left">Admin</th><th class="p-2 text-right">จำนวนเคส</th></tr></thead><tbody>';
+          rows.forEach(a => {
+            html += `<tr class="border-b"><td class="p-2">${a.admin_name || '-'}</td><td class="p-2 text-right font-semibold">${a.ticket_count ?? 0}</td></tr>`;
+          });
+          html += '</tbody></table>';
+          break;
+        }
+
+        case 'reassign-rate': {
+          title.textContent = 'รายละเอียดการเปลี่ยนช่าง';
+          const rows = kpiData.reassignRate?.details || [];
+          html = '<table class="w-full text-sm"><thead><tr class="bg-gray-100"><th class="p-2 text-left">Ticket</th><th class="p-2 text-left">เหตุผล</th><th class="p-2 text-left">เวลา</th></tr></thead><tbody>';
+          rows.forEach(d => {
+            html += `<tr class="border-b"><td class="p-2 font-mono">${d.ticket_number || '-'}</td><td class="p-2">${d.reason || '-'}</td><td class="p-2">${d.changed_at || '-'}</td></tr>`;
+          });
+          html += '</tbody></table>';
+          break;
+        }
+
+        case 'survey-score': {
+          title.textContent = 'รายละเอียดคะแนน Survey';
+          const rows = kpiData.surveyScore?.details || [];
+          html = '<table class="w-full text-sm"><thead><tr class="bg-gray-100"><th class="p-2 text-left">Ticket</th><th class="p-2 text-left">ลูกค้า</th><th class="p-2 text-right">คะแนน</th><th class="p-2 text-left">เวลา</th></tr></thead><tbody>';
+          rows.forEach(d => {
+            html += `<tr class="border-b"><td class="p-2 font-mono">${d.ticket_number || '-'}</td><td class="p-2">${d.customer_name || '-'}</td><td class="p-2 text-right font-semibold">${d.admin_score ?? '-'}</td><td class="p-2">${d.submitted_at || '-'}</td></tr>`;
+          });
+          html += '</tbody></table>';
+          break;
+        }
+
+        case 'no-response': {
+          title.textContent = 'Tickets ที่ไม่มี Survey';
+          const total = Number(kpiData.surveyScore?.total_tickets || 0);
+          const ncnt = Number(kpiData.surveyScore?.no_response_count || 0);
+          const rate = Number(kpiData.surveyScore?.no_response_rate_percent || 0);
+
+          html = `
+            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm">
+              <p class="text-gray-700">
+                จำนวน Tickets ที่ไม่มีการตอบแบบสอบถาม:
+                <strong>${ncnt}</strong>
+                จาก <strong>${total}</strong>
+                (${rate.toFixed(1)}%)
+              </p>
+            </div>
+            <div class="text-xs text-gray-500 mt-2">
+              * endpoint survey-score ตอนนี้ส่งแค่ count/rate ยังไม่ได้ส่งรายชื่อ ticket ที่ไม่ตอบ
+            </div>
+          `;
+          break;
+        }
+      }
+
+      content.innerHTML = html;
+      modal.classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    async function loadAdminList(){
+      const select = document.getElementById('admin-filter');
+      while (select.options.length > 1) select.remove(1);
+
+      const admins = await fetchAdmins();
+      admins.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.full_name || a.username || `Admin#${a.id}`;
+        select.appendChild(opt);
+      });
+    }
+
+    async function loadAllKPIs() {
+      clearError();
+      setLoading(true);
+      swalLoading('กำลังโหลด KPI...');
+
+      try {
+        const dateParams = getDateRangeParams();
+        const adminId = document.getElementById('admin-filter').value;
+
+        const params = {
+          start_date: dateParams.start_date,
+          end_date: dateParams.end_date,
+          ...(adminId && { admin_id: adminId })
+        };
+
+        kpiData = await fetchKPIs(params);
+
+        updateKPICards();
+        updateCharts();
+
+        document.getElementById('kpi-content').classList.remove('hidden');
+      } catch (err){
+        const msg = err?.response?.data?.message || err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล';
+        swalError(msg);
+        const box = document.getElementById('error-box');
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      } finally {
+        swalClose();
+        setLoading(false);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+
+      try {
+        const token = localStorage.getItem('auth_token');
+        if (token) API.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      } catch (e) {}
+
+      try {
+        setLoading(true);
+        swalLoading('กำลังเตรียมข้อมูล...');
+        await loadAdminList();
+        await loadAllKPIs();
+      } catch (e) {
+        swalError(e?.response?.data?.message || e.message || 'โหลดข้อมูลไม่สำเร็จ');
+      } finally {
+        swalClose();
+        setLoading(false);
+      }
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

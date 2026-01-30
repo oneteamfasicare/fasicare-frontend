@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fasicare Service Desk - ระบบแจ้งซ่อมและบริการหลังการขาย</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fontawesome -->
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+
+  <!-- Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <style>
+    * { 
+      font-family: 'Sarabun', sans-serif; 
+      scroll-behavior: smooth;
+    }
+    
+    :root{
+      --primary: #0FA89E;
+      --primary-dark: #0D9488;
+      --primary-light: #5EEAD4;
+      --accent-blue: #3B82F6;
+      --accent-purple: #8B5CF6;
+    }
+
+    /* ========================= ANIMATIONS ========================= */
+    @keyframes fadeIn { 
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes slideUp { 
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes scaleIn { 
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -1000px 0; }
+      100% { background-position: 1000px 0; }
+    }
+
+    .animate-fadeIn { animation: fadeIn 0.5s ease-out; }
+    .animate-slideUp { animation: slideUp 0.6s ease-out; }
+    .animate-scaleIn { animation: scaleIn 0.3s ease-out; }
+
+    /* ========================= STEPPER ========================= */
+    .stepper {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3rem;
+      position: relative;
+    }
+
+    .step {
+      flex: 1;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .step::before {
+      content: '';
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      right: -50%;
+      height: 3px;
+      background: #E5E7EB;
+      z-index: -1;
+    }
+
+    .step:last-child::before {
+      display: none;
+    }
+
+    .step.completed::before {
+      background: linear-gradient(90deg, var(--primary), var(--primary-dark));
+    }
+
+    .step-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: white;
+      border: 3px solid #E5E7EB;
+      margin: 0 auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: #9CA3AF;
+      transition: all 0.3s ease;
+    }
+
+    .step.active .step-circle {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      border-color: var(--primary);
+      color: white;
+      box-shadow: 0 4px 12px rgba(15, 168, 158, 0.3);
+      transform: scale(1.1);
+    }
+
+    .step.completed .step-circle {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      border-color: var(--primary);
+      color: white;
+    }
+
+    .step-label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #6B7280;
+    }
+
+    .step.active .step-label {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .step.completed .step-label {
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    /* ========================= CARDS ========================= */
+    .card {
+      background: white;
+      border-radius: 1.5rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      transition: all 0.3s ease;
+    }
+
+    .card:hover {
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      transform: translateY(-4px);
+    }
+
+    .card-action {
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-action::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(15, 168, 158, 0.1);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    .card-action:hover::after {
+      width: 500px;
+      height: 500px;
+    }
+
+    /* ========================= INPUTS ========================= */
+    .input-field {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      border: 2px solid #E5E7EB;
+      border-radius: 0.75rem;
+      transition: all 0.2s ease;
+      font-size: 0.9375rem;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 168, 158, 0.1);
+    }
+
+    .input-field:disabled {
+      background: #F3F4F6;
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    /* ========================= BUTTONS ========================= */
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 0.875rem 2rem;
+      border-radius: 0.75rem;
+      font-weight: 600;
+      box-shadow: 0 4px 6px rgba(15, 168, 158, 0.3);
+      transition: all 0.3s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 15px rgba(15, 168, 158, 0.4);
+    }
+
+    /* ========================= HERO GRADIENT ========================= */
+    .hero-gradient {
+      background: linear-gradient(135deg, #0FA89E 0%, #3B82F6 50%, #8B5CF6 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-gradient::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.05); }
+    }
+
+    /* ========================= SCROLLBAR ========================= */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F3F4F6; }
+    ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--primary-dark); }
+
+    /* ========================= PRINT ========================= */
+    @media print {
+      body * { visibility: hidden; }
+      #terms-content, #terms-content * { visibility: visible; }
+      #terms-content { position: absolute; left: 0; top: 0; width: 100%; }
+      @page { size: A4; margin: 12mm 10mm; }
+      .print\\:hidden { display: none !important; }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+
+  <!-- ========================= NAVIGATION ========================= -->
+  <nav class="bg-white shadow-sm sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <a href="/" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 flex items-center justify-center">
+            <i class="fas fa-tools text-xl text-white"></i>
+          </div>
+          <div>
+            <div class="font-bold text-lg text-gray-800">Fasicare Service Desk</div>
+            <div class="text-xs text-gray-500">ระบบแจ้งซ่อมและบริการหลังการขาย</div>
+          </div>
+        </a>
+
+        <div class="flex items-center gap-2">
+          <button id="nav-login-btn" onclick="goLoginPage()"
+                  class="hidden btn-primary text-sm px-4 py-2">
+            <i class="fas fa-sign-in-alt mr-1"></i>
+            <span class="hidden sm:inline">เข้าสู่ระบบ</span>
+          </button>
+
+          <button id="nav-logout-btn" onclick="logout()"
+                  class="hidden bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-all text-sm">
+            <i class="fas fa-sign-out-alt mr-1"></i>
+            <span class="hidden sm:inline">ออกจากระบบ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ========================= MAIN CONTAINER ========================= -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ========================= WELCOME SECTION ========================= -->
+    <div id="welcome-section" class="animate-fadeIn">
+      
+      <!-- Hero -->
+      <div class="hero-gradient rounded-3xl p-12 md:p-16 mb-10 text-center text-white relative">
+        <div class="relative z-10">
+          <div class="mb-6">
+            <img src="/images/fasicare-logo.jpg" alt="Logo" class="w-24 h-24 md:w-28 md:h-28 mx-auto rounded-2xl shadow-2xl object-contain bg-white/10 backdrop-blur-sm p-3">
+          </div>
+          <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold mb-4">
+            ยินดีต้อนรับสู่ Fasicare Service Desk
+          </h1>
+          <p class="text-xl md:text-2xl mb-3 opacity-95">
+            ระบบแจ้งซ่อมและติดตามสถานะที่ทันสมัย
+          </p>
+          <p class="text-lg flex items-center justify-center gap-2 opacity-90">
+            <i class="fas fa-heart"></i>
+            We're your healthy mate
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Cards -->
+      <div class="grid md:grid-cols-3 gap-6 mb-10">
+        
+        <!-- Card 1: แจ้งซ่อม -->
+        <div class="card card-action p-8 group" onclick="showSection('create-ticket')">
+          <div class="text-center relative z-10">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center transform transition-transform group-hover:scale-110">
+              <i class="fas fa-plus-circle text-4xl text-white"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-3 text-gray-800">แจ้งซ่อม</h3>
+            <p class="text-gray-600 mb-5">สร้างใบแจ้งซ่อมอย่างรวดเร็ว</p>
+            <div class="inline-flex items-center gap-2 text-teal-600 font-semibold">
+              <span>เริ่มต้น</span>
+              <i class="fas fa-arrow-right transform transition-transform group-hover:translate-x-1"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: ติดตามสถานะ -->
+        <div class="card card-action p-8 group" onclick="showSection('track-ticket')">
+          <div class="text-center relative z-10">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center transform transition-transform group-hover:scale-110">
+              <i class="fas fa-search text-4xl text-white"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-3 text-gray-800">ติดตามสถานะ</h3>
+            <p class="text-gray-600 mb-5">ตรวจสอบความคืบหน้าแบบเรียลไทม์</p>
+            <div class="inline-flex items-center gap-2 text-blue-600 font-semibold">
+              <span>ค้นหา</span>
+              <i class="fas fa-arrow-right transform transition-transform group-hover:translate-x-1"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: ระบบ -->
+        <div class="card card-action p-8 group" onclick="handleAuthCardClick()">
+          <div class="text-center relative z-10">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-purple-400 to-purple-600 flex items-center justify-center transform transition-transform group-hover:scale-110">
+              <i id="auth-card-icon" class="fas fa-user-lock text-4xl text-white"></i>
+            </div>
+            <h3 id="auth-card-title" class="text-2xl font-bold mb-3 text-gray-800">เข้าสู่ระบบ</h3>
+            <p id="auth-card-desc" class="text-gray-600 mb-5">สำหรับเจ้าหน้าที่</p>
+            <div class="inline-flex items-center gap-2 text-purple-600 font-semibold">
+              <span id="auth-card-btn-text">เข้าสู่ระบบ</span>
+              <i class="fas fa-arrow-right transform transition-transform group-hover:translate-x-1"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature Grid -->
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="card p-6 text-center">
+          <div class="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-clock text-2xl text-green-600"></i>
+          </div>
+          <h4 class="font-bold text-gray-800 mb-2">รวดเร็ว</h4>
+          <p class="text-sm text-gray-600">ตอบกลับภายใน 24 ชม.</p>
+        </div>
+        
+        <div class="card p-6 text-center">
+          <div class="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-shield-alt text-2xl text-blue-600"></i>
+          </div>
+          <h4 class="font-bold text-gray-800 mb-2">มั่นใจ</h4>
+          <p class="text-sm text-gray-600">ช่างผู้เชี่ยวชาญ</p>
+        </div>
+        
+        <div class="card p-6 text-center">
+          <div class="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-mobile-alt text-2xl text-purple-600"></i>
+          </div>
+          <h4 class="font-bold text-gray-800 mb-2">สะดวก</h4>
+          <p class="text-sm text-gray-600">ติดตามได้ทุกที่</p>
+        </div>
+        
+        <div class="card p-6 text-center">
+          <div class="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-heart text-2xl text-red-600"></i>
+          </div>
+          <h4 class="font-bold text-gray-800 mb-2">ใส่ใจ</h4>
+          <p class="text-sm text-gray-600">บริการหลังการขาย</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================= CREATE TICKET SECTION ========================= -->
+    <div id="create-ticket-section" class="hidden animate-fadeIn">
+      <div class="card max-w-5xl mx-auto p-8 md:p-12">
+        
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8 pb-6 border-b-2 border-gray-100">
+          <div>
+            <h2 class="text-3xl font-bold text-gray-800 flex items-center gap-3 mb-2">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 flex items-center justify-center">
+                <i class="fas fa-wrench text-xl text-white"></i>
+              </div>
+              แจ้งซ่อมสินค้า
+            </h2>
+            <p class="text-gray-600 ml-14">กรอกข้อมูลทีละขั้นตอน</p>
+          </div>
+          <button onclick="showSection('welcome')" class="text-gray-400 hover:text-gray-800 hover:bg-gray-100 w-10 h-10 rounded-xl transition-all flex items-center justify-center">
+            <i class="fas fa-times text-2xl"></i>
+          </button>
+        </div>
+
+        <!-- Stepper -->
+        <div class="stepper max-w-3xl mx-auto mb-10">
+          <div class="step active" data-step="1">
+            <div class="step-circle">1</div>
+            <div class="step-label">ข้อมูลลูกค้า</div>
+          </div>
+          <div class="step" data-step="2">
+            <div class="step-circle">2</div>
+            <div class="step-label">ข้อมูลสินค้า</div>
+          </div>
+          <div class="step" data-step="3">
+            <div class="step-circle">3</div>
+            <div class="step-label">ปัญหา</div>
+          </div>
+          <div class="step" data-step="4">
+            <div class="step-circle">4</div>
+            <div class="step-label">ยืนยัน</div>
+          </div>
+        </div>
+
+        <!-- Form -->
+        <form id="ticket-form">
+          
+          <!-- Step 1: Customer Info -->
+          <div id="step-1" class="step-content">
+            <h3 class="text-xl font-bold mb-6 text-gray-800 flex items-center gap-3">
+              <i class="fas fa-user text-teal-600"></i>
+              ข้อมูลลูกค้า
+            </h3>
+            <div class="grid md:grid-cols-2 gap-5">
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ชื่อ-นามสกุล <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="customer_name" required 
+                       class="input-field" 
+                       placeholder="กรอกชื่อ-นามสกุล">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  เบอร์โทรศัพท์ <span class="text-red-500">*</span>
+                </label>
+                <input type="tel" name="customer_phone" required 
+                       class="input-field" 
+                       placeholder="0XX-XXX-XXXX">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  อีเมล <span class="text-red-500">*</span>
+                </label>
+                <input type="email" name="customer_email" required 
+                       class="input-field" 
+                       placeholder="example@email.com">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  รหัสลูกค้า (ถ้ามี)
+                </label>
+                <input type="text" name="customer_code" 
+                       class="input-field" 
+                       placeholder="รหัสลูกค้า">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ที่อยู่
+                </label>
+                <textarea name="customer_address" rows="3" 
+                          class="input-field resize-none" 
+                          placeholder="ที่อยู่สำหรับการจัดส่ง"></textarea>
+              </div>
+            </div>
+            <div class="flex justify-end mt-8">
+              <button type="button" onclick="nextStep(2)" 
+                      class="btn-primary">
+                ถัดไป <i class="fas fa-arrow-right ml-2"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Product Info -->
+          <div id="step-2" class="step-content hidden">
+            <h3 class="text-xl font-bold mb-6 text-gray-800 flex items-center gap-3">
+              <i class="fas fa-box text-teal-600"></i>
+              ข้อมูลสินค้า
+            </h3>
+            <div class="grid md:grid-cols-2 gap-5">
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ยี่ห้อ/แบรนด์
+                </label>
+                <input type="text" name="brand" 
+                       class="input-field" 
+                       placeholder="เช่น Philips, GE Healthcare">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  รุ่น / FG <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="model_fg" required 
+                       class="input-field" 
+                       placeholder="เช่น MX450">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  Serial No./Lot No. <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="serial_number" required 
+                       class="input-field" 
+                       placeholder="หมายเลขเครื่อง">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  วันที่ซื้อ
+                </label>
+                <input type="date" name="purchase_date" 
+                       class="input-field">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  เลขที่ SOD
+                </label>
+                <input type="text" name="sod_number" 
+                       class="input-field" 
+                       placeholder="เลขใบสั่งซื้อ">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ชื่อร้านค้าที่ซื้อ
+                </label>
+                <input type="text" name="store_name" 
+                       class="input-field" 
+                       placeholder="เช่น SCB Business">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  เลขที่ใบเสร็จหรือเลขที่ใบกำกับภาษี
+                </label>
+                <input type="text" name="receipt_number" 
+                       class="input-field" 
+                       placeholder="เช่น IV-2024-001234">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-sm font-semibold mb-3 text-gray-700">
+                  <i class="fas fa-receipt mr-2 text-gray-500"></i>
+                  รูปใบเสร็จ/ใบกำกับภาษี (ไม่บังคับ, สูงสุด 3 รูป)
+                </label>
+                <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 hover:border-teal-400 transition-colors bg-gray-50">
+                  <input type="file" id="receipt-images" name="receiptImages" accept="image/*" multiple
+                         class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 file:cursor-pointer cursor-pointer" 
+                         onchange="handleReceiptImageUpload(event)">
+                  <p class="text-xs text-gray-500 mt-2">รองรับ JPG, PNG (สูงสุด 5MB ต่อรูป)</p>
+                </div>
+                <div id="receipt-preview" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3"></div>
+              </div>
+            </div>
+            <div class="flex justify-between mt-8">
+              <button type="button" onclick="prevStep(1)" 
+                      class="border-2 border-gray-300 text-gray-700 px-8 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-all">
+                <i class="fas fa-arrow-left mr-2"></i> ย้อนกลับ
+              </button>
+              <button type="button" onclick="nextStep(3)" 
+                      class="btn-primary">
+                ถัดไป <i class="fas fa-arrow-right ml-2"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 3: Problem Details -->
+          <div id="step-3" class="step-content hidden">
+            <h3 class="text-xl font-bold mb-6 text-gray-800 flex items-center gap-3">
+              <i class="fas fa-exclamation-circle text-teal-600"></i>
+              รายละเอียดปัญหา
+            </h3>
+            <div class="space-y-5">
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ประเภทปัญหา
+                </label>
+                <select id="problem-type-select" name="problem_type" 
+                        class="input-field">
+                  <option value="">-- เลือกประเภทปัญหา --</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  อาการเสีย / รายละเอียดปัญหา <span class="text-red-500">*</span>
+                </label>
+                <textarea name="problem_description" required rows="5"
+                          class="input-field resize-none"
+                          placeholder="กรุณาอธิบายอาการเสียอย่างละเอียด"></textarea>
+              </div>
+
+              <div>
+                <label class="block text-sm font-semibold mb-3 text-gray-700">
+                  <i class="fas fa-camera mr-2 text-gray-500"></i>
+                  รูปภาพอาการเสีย (ไม่บังคับ, สูงสุด 6 รูป)
+                </label>
+                <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 hover:border-blue-400 transition-colors bg-gray-50">
+                  <input type="file" id="problem-images" name="images" accept="image/*" multiple
+                         class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 file:cursor-pointer cursor-pointer" 
+                         onchange="handleImageUpload(event)">
+                  <p class="text-xs text-gray-500 mt-2">รองรับ JPG, PNG, GIF (สูงสุด 5MB ต่อรูป)</p>
+                </div>
+                <div id="image-preview" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3"></div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-semibold mb-3 text-gray-700">
+                  <i class="fas fa-video mr-2 text-gray-500"></i>
+                  คลิปวิดีโออาการเสีย (ไม่บังคับ, สูงสุด 2 คลิป)
+                </label>
+                <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 hover:border-purple-400 transition-colors bg-gray-50">
+                  <input type="file" id="problem-videos" name="videos" accept="video/*" multiple
+                         class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 file:cursor-pointer cursor-pointer" 
+                         onchange="handleVideoUpload(event)">
+                  <p class="text-xs text-gray-500 mt-2">รองรับ MP4, MOV, AVI (สูงสุด 50MB ต่อคลิป)</p>
+                </div>
+                <div id="video-preview" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"></div>
+              </div>
+            </div>
+            <div class="flex justify-between mt-8">
+              <button type="button" onclick="prevStep(2)" 
+                      class="border-2 border-gray-300 text-gray-700 px-8 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-all">
+                <i class="fas fa-arrow-left mr-2"></i> ย้อนกลับ
+              </button>
+              <button type="button" onclick="nextStep(4)" 
+                      class="btn-primary">
+                ถัดไป <i class="fas fa-arrow-right ml-2"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 4: Service Options & Confirm -->
+          <div id="step-4" class="step-content hidden">
+            <h3 class="text-xl font-bold mb-6 text-gray-800 flex items-center gap-3">
+              <i class="fas fa-cog text-teal-600"></i>
+              การดำเนินการที่ต้องการ
+            </h3>
+            <div class="grid md:grid-cols-2 gap-5">
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ประเภทบริการ
+                </label>
+                <select id="service-type" name="service_type" 
+                        class="input-field">
+                  <option value="center">ส่งเข้าศูนย์</option>
+                  <option value="onsite">ช่างเข้าหน้างาน</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  ความเร่งด่วน
+                </label>
+                <select name="urgency" 
+                        class="input-field">
+                  <option value="normal">ปกติ</option>
+                  <option value="urgent">ด่วน</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  วันที่สะดวกให้เข้าซ่อม
+                </label>
+                <input id="preferred-date" type="date" name="preferred_date" 
+                       class="input-field">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700">
+                  เวลาที่สะดวก
+                </label>
+                <input id="preferred-time" type="time" name="preferred_time" 
+                       class="input-field">
+              </div>
+            </div>
+            <div class="flex justify-between mt-8">
+              <button type="button" onclick="prevStep(3)" 
+                      class="border-2 border-gray-300 text-gray-700 px-8 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-all">
+                <i class="fas fa-arrow-left mr-2"></i> ย้อนกลับ
+              </button>
+              <button type="submit" 
+                      class="btn-primary">
+                <i class="fas fa-paper-plane mr-2"></i> ส่งแจ้งซ่อม
+              </button>
+            </div>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================= TRACK TICKET SECTION ========================= -->
+    <div id="track-ticket-section" class="hidden animate-fadeIn">
+      <div class="card max-w-4xl mx-auto p-8 md:p-12">
+        
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8 pb-6 border-b-2 border-gray-100">
+          <div>
+            <h2 class="text-3xl font-bold text-gray-800 flex items-center gap-3 mb-2">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                <i class="fas fa-search text-xl text-white"></i>
+              </div>
+              ติดตามสถานะการซ่อม
+            </h2>
+            <p class="text-gray-600 ml-14">กรอกหมายเลข Ticket เพื่อตรวจสอบ</p>
+          </div>
+          <button onclick="showSection('welcome')" class="text-gray-400 hover:text-gray-800 hover:bg-gray-100 w-10 h-10 rounded-xl transition-all flex items-center justify-center">
+            <i class="fas fa-times text-2xl"></i>
+          </button>
+        </div>
+
+        <!-- Search -->
+        <div class="max-w-2xl mx-auto mb-8">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="flex-1">
+              <label class="block text-sm font-semibold mb-2 text-gray-700">
+                หมายเลข Ticket
+              </label>
+              <input type="text" id="track-ticket-number" 
+                     placeholder="FST-20251224-0001"
+                     class="input-field text-lg font-mono">
+            </div>
+            <div class="sm:w-40 sm:self-end">
+              <button onclick="trackTicket()"
+                      class="w-full bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-105 flex items-center justify-center gap-2">
+                <i class="fas fa-search"></i>
+                <span>ค้นหา</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result Container -->
+        <div id="track-result" class="hidden"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================= MODALS ========================= -->
+  
+  <!-- Terms Modal -->
+  <div id="terms-popup" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn" style="max-width: 210mm;">
+      <div class="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 rounded-t-2xl sticky top-0 z-10">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-xl font-bold">เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม</h2>
+            <p class="text-xs mt-1 opacity-90">บริษัท ฟาซิแคร์ จำกัด (FASICARE Co., Ltd.)</p>
+          </div>
+          <button onclick="closeTermsPopup()" class="text-white hover:bg-white/20 w-10 h-10 rounded-xl text-2xl font-bold print:hidden transition-all flex items-center justify-center">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-8 text-sm" id="terms-content" style="min-height: 297mm;"></div>
+      <div class="bg-white p-6 rounded-b-2xl flex flex-wrap gap-3 justify-between items-center border-t-2 border-gray-100 print:hidden sticky bottom-0">
+        <button onclick="saveTermsPDF()" 
+                class="flex-1 sm:flex-none bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl hover:shadow-lg transition-all font-semibold">
+          <i class="fas fa-download mr-2"></i>บันทึก PDF
+        </button>
+        <button onclick="handlePrintTerms()" 
+                class="flex-1 sm:flex-none bg-gradient-to-r from-blue-500 to-blue-600 text-white px-6 py-3 rounded-xl hover:shadow-lg transition-all font-semibold">
+          <i class="fas fa-print mr-2"></i>พิมพ์
+        </button>
+        <button id="terms-confirm-btn" onclick="confirmTermsAndSubmit()"
+                class="flex-1 sm:flex-none btn-primary">
+          <i class="fas fa-check mr-2"></i>ยินยอม & ส่ง
+        </button>
+        <button onclick="closeTermsPopup()" 
+                class="flex-1 sm:flex-none bg-gray-600 text-white px-6 py-3 rounded-xl hover:bg-gray-700 transition-all font-semibold">
+          <i class="fas fa-times mr-2"></i>ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Progress Modal -->
+  <div id="upload-progress-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-10 max-w-lg w-full animate-scaleIn">
+      <div class="text-center">
+        <div class="mb-8">
+          <div class="w-24 h-24 mx-auto mb-4 rounded-full bg-blue-100 flex items-center justify-center">
+            <i class="fas fa-cloud-upload-alt text-5xl text-blue-600 animate-pulse"></i>
+          </div>
+          <h3 class="text-3xl font-bold text-gray-800 mb-2">กำลังส่งข้อมูล</h3>
+          <p id="progress-status" class="text-gray-600">กำลังเตรียมข้อมูล...</p>
+        </div>
+        <div class="mb-8">
+          <div class="flex mb-3 items-center justify-center">
+            <span id="progress-percentage" class="text-5xl font-bold text-blue-600">0%</span>
+          </div>
+          <div class="overflow-hidden h-4 mb-4 text-xs flex rounded-full bg-gray-200">
+            <div id="progress-bar" style="width:0%"
+                 class="flex flex-col text-center whitespace-nowrap text-white justify-center bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500 rounded-full"></div>
+          </div>
+        </div>
+        <div class="space-y-3 text-left bg-gray-50 rounded-xl p-4">
+          <div id="step-validate" class="flex items-center text-sm text-gray-500 transition-all">
+            <i class="fas fa-circle w-6 text-gray-300"></i><span class="ml-3">ตรวจสอบข้อมูล</span>
+          </div>
+          <div id="step-upload-images" class="flex items-center text-sm text-gray-500 transition-all">
+            <i class="fas fa-circle w-6 text-gray-300"></i><span class="ml-3">อัปโหลดรูปภาพ</span>
+          </div>
+          <div id="step-upload-videos" class="flex items-center text-sm text-gray-500 transition-all">
+            <i class="fas fa-circle w-6 text-gray-300"></i><span class="ml-3">อัปโหลดวิดีโอ</span>
+          </div>
+          <div id="step-create-ticket" class="flex items-center text-sm text-gray-500 transition-all">
+            <i class="fas fa-circle w-6 text-gray-300"></i><span class="ml-3">สร้างรายการแจ้งซ่อม</span>
+          </div>
+          <div id="step-send-email" class="flex items-center text-sm text-gray-500 transition-all">
+            <i class="fas fa-circle w-6 text-gray-300"></i><span class="ml-3">ส่งอีเมลยืนยัน</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div id="success-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-10 max-w-lg w-full animate-scaleIn">
+      <div class="text-center">
+        <div class="mb-8">
+          <div class="mx-auto flex items-center justify-center w-24 h-24 rounded-full bg-green-100 mb-4">
+            <i class="fas fa-check-circle text-6xl text-green-600"></i>
+          </div>
+          <h3 class="text-3xl font-bold text-gray-800 mb-3">ส่งข้อมูลสำเร็จ!</h3>
+          <p class="text-gray-600 mb-4">ระบบได้รับแจ้งซ่อมของคุณเรียบร้อยแล้ว</p>
+        </div>
+        <div class="bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-300 rounded-2xl p-6 mb-6 shadow-lg">
+          <p class="text-sm text-gray-600 mb-2 font-semibold">หมายเลขการแจ้งซ่อม</p>
+          <p id="success-ticket-number" class="text-4xl font-bold text-blue-600 mb-4 font-mono">TK-2024-XXX</p>
+          <div class="text-base text-gray-700 space-y-2 text-left bg-white/60 rounded-xl p-4">
+            <p class="flex items-center gap-2">
+              <i class="fas fa-user text-blue-500"></i>
+              <span>ชื่อ: <span id="success-customer-name" class="font-semibold">-</span></span>
+            </p>
+            <p class="flex items-center gap-2">
+              <i class="fas fa-box text-blue-500"></i>
+              <span>สินค้า: <span id="success-product-name" class="font-semibold">-</span></span>
+            </p>
+          </div>
+        </div>
+        <div class="bg-gradient-to-br from-yellow-50 to-yellow-100 border border-yellow-300 rounded-2xl p-5 mb-6 text-sm text-left">
+          <p class="text-yellow-800 mb-3 font-bold flex items-center gap-2">
+            <i class="fas fa-info-circle"></i>
+            <span>กรุณาเก็บหมายเลขนี้ไว้</span>
+          </p>
+          <ul class="text-yellow-700 space-y-2 text-sm">
+            <li class="flex items-start gap-2">
+              <i class="fas fa-check-circle mt-0.5"></i>
+              <span>ระบบได้ส่งอีเมลยืนยันไปที่อีเมลของคุณแล้ว</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <i class="fas fa-check-circle mt-0.5"></i>
+              <span>ใช้หมายเลขนี้เพื่อติดตามสถานะการซ่อม</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <i class="fas fa-check-circle mt-0.5"></i>
+              <span>เจ้าหน้าที่จะติดต่อกลับภายใน 24 ชั่วโมง</span>
+            </li>
+          </ul>
+        </div>
+        <button onclick="closeSuccessModal()" 
+                class="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 rounded-xl hover:shadow-lg transition-all font-semibold text-lg">
+          <i class="fas fa-check mr-2"></i>รับทราบ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-gradient-to-r from-gray-800 to-gray-900 text-white py-8 mt-16 shadow-2xl">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+      <div class="flex items-center justify-center gap-2 mb-3">
+        <i class="fas fa-tools text-teal-400 text-xl"></i>
+        <p class="font-semibold text-lg">Fasicare Service Desk</p>
+      </div>
+      <p class="text-sm text-gray-400">&copy; 2024 Fasicare Service Desk. All rights reserved.</p>
+      <p class="text-xs text-gray-500 mt-2">We're your healthy mate</p>
+    </div>
+  </footer>
+
+  <script>
+    /* =========================
+      CONSTANTS & CONFIG
+      ========================= */
+    const LOGIN_URL = "/login-test.html";
+    const DASHBOARD_URL = "/dashboard-test.html";
+    const AUTH_TOKEN_KEY = "auth_token";
+    const AUTH_USER_KEY  = "user";
+
+    const API_BASE = window.location.origin;
+    const CREATE_TICKET_API = `${API_BASE}/api/tickets/create`;
+    const PROBLEM_TYPES_API = `${API_BASE}/api/settings/problem-types`;
+    const TRACK_TICKET_API = (id) => `${API_BASE}/api/tickets/track/${encodeURIComponent(id)}`;
+    const TERMS_API = `${API_BASE}/api/settings/terms`;
+
+    let termsSettings = null;
+    let __pendingTicketForm = null;
+    let currentStep = 1;
+
+    /* =========================
+      AUTH FUNCTIONS
+      ========================= */
+    function getAuthToken(){ return localStorage.getItem(AUTH_TOKEN_KEY); }
+    function isLoggedIn(){ return !!getAuthToken(); }
+    function getAuthUser(){
+      try{
+        const raw = localStorage.getItem(AUTH_USER_KEY);
+        return raw ? JSON.parse(raw) : null;
+      }catch(e){ return null; }
+    }
+    function clearAuth(){
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_USER_KEY);
+    }
+
+    function goLoginPage(){ window.location.href = LOGIN_URL; }
+    function goDashboard(){ window.location.href = DASHBOARD_URL; }
+
+    async function logout(){
+      const ok = await Swal.fire({
+        icon: "question",
+        title: "ออกจากระบบ",
+        text: "ต้องการออกจากระบบใช่ไหม?",
+        showCancelButton: true,
+        confirmButtonText: "ยืนยัน",
+        cancelButtonText: "ยกเลิก"
+      });
+      if(!ok.isConfirmed) return;
+
+      clearAuth();
+      await Swal.fire({ icon:"success", title:"ออกจากระบบแล้ว", confirmButtonText:"ตกลง" });
+      updateAuthUI();
+      showSection("welcome");
+    }
+
+    function updateAuthUI(){
+      const navLogin  = document.getElementById("nav-login-btn");
+      const navLogout = document.getElementById("nav-logout-btn");
+      const cardTitle = document.getElementById("auth-card-title");
+      const cardDesc  = document.getElementById("auth-card-desc");
+      const cardBtn   = document.getElementById("auth-card-btn-text");
+      const cardIcon  = document.getElementById("auth-card-icon");
+
+      if(isLoggedIn()){
+        navLogin.classList.add("hidden");
+        navLogout.classList.remove("hidden");
+
+        const u = getAuthUser();
+        cardTitle.textContent = "เข้าสู่ระบบ";
+        cardDesc.textContent  = u?.username ? `เข้าสู่ระบบแล้ว: ${u.username}` : "เข้าสู่ระบบแล้ว";
+        cardBtn.textContent   = "เข้าสู่หน้าระบบ";
+        cardIcon.className    = "fas fa-tachometer-alt text-4xl text-white";
+      }else{
+        navLogout.classList.add("hidden");
+        navLogin.classList.remove("hidden");
+
+        cardTitle.textContent = "เข้าสู่ระบบ";
+        cardDesc.textContent  = "สำหรับเจ้าหน้าที่";
+        cardBtn.textContent   = "เข้าสู่ระบบ";
+        cardIcon.className    = "fas fa-user-lock text-4xl text-white";
+      }
+    }
+
+    function handleAuthCardClick(){
+      if(isLoggedIn()) goDashboard();
+      else goLoginPage();
+    }
+
+    /* =========================
+      SECTION MANAGEMENT
+      ========================= */
+    function showSection(section){
+      const ids = ["welcome-section","create-ticket-section","track-ticket-section"];
+      ids.forEach(id => document.getElementById(id)?.classList.add("hidden"));
+
+      if(section === "welcome")       document.getElementById("welcome-section")?.classList.remove("hidden");
+      if(section === "create-ticket"){
+        document.getElementById("create-ticket-section")?.classList.remove("hidden");
+        goToStep(1); // Reset to step 1
+      }
+      if(section === "track-ticket")  document.getElementById("track-ticket-section")?.classList.remove("hidden");
+      
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================
+      MULTI-STEP WIZARD
+      ========================= */
+    function goToStep(step){
+      currentStep = step;
+      
+      // Hide all steps
+      for(let i = 1; i <= 4; i++){
+        document.getElementById(`step-${i}`)?.classList.add('hidden');
+      }
+      
+      // Show current step
+      document.getElementById(`step-${step}`)?.classList.remove('hidden');
+      
+      // Update wizard UI
+      document.querySelectorAll('.step').forEach((el, idx) => {
+        el.classList.remove('active', 'completed');
+        const stepNum = idx + 1;
+        
+        if(stepNum < step){
+          el.classList.add('completed');
+          el.querySelector('.step-circle').innerHTML = '<i class="fas fa-check"></i>';
+        } else if(stepNum === step){
+          el.classList.add('active');
+          el.querySelector('.step-circle').textContent = stepNum;
+        } else {
+          el.querySelector('.step-circle').textContent = stepNum;
+        }
+      });
+      
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function nextStep(step){
+      // Validation before moving to next step
+      const form = document.getElementById('ticket-form');
+      const currentStepEl = document.getElementById(`step-${currentStep}`);
+      const inputs = currentStepEl.querySelectorAll('input[required], textarea[required], select[required]');
+      
+      let isValid = true;
+      inputs.forEach(input => {
+        if(!input.value.trim()){
+          isValid = false;
+          input.classList.add('border-red-500');
+          setTimeout(() => input.classList.remove('border-red-500'), 2000);
+        }
+      });
+      
+      if(!isValid){
+        Swal.fire({
+          icon: 'warning',
+          title: 'กรุณากรอกข้อมูลให้ครบถ้วน',
+          text: 'กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบ',
+          confirmButtonText: 'ตกลง'
+        });
+        return;
+      }
+      
+      goToStep(step);
+    }
+
+    function prevStep(step){
+      goToStep(step);
+    }
+
+    /* =========================
+      PROBLEM TYPES
+      ========================= */
+    async function loadProblemTypes() {
+      try {
+        const response = await axios.get(PROBLEM_TYPES_API);
+        const types = response.data?.data || [];
+        
+        const select = document.getElementById('problem-type-select');
+        if(!select) return;
+
+        while (select.options.length > 1) select.remove(1);
+
+        const activeTypes = types.filter(type => {
+          return type.is_active === 1 || type.is_active === '1' || type.is_active === 'active';
+        });
+
+        activeTypes.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+
+        activeTypes.forEach(type => {
+          const option = document.createElement('option');
+          option.value = type.name;
+          option.textContent = type.name;
+          select.appendChild(option);
+        });
+      } catch (error) {
+        console.error('Error loading problem types:', error);
+      }
+    }
+
+    /* =========================
+      SERVICE TYPE TOGGLE
+      ========================= */
+    function togglePreferredScheduleByService(){
+      const serviceEl = document.getElementById("service-type");
+      const dateEl    = document.getElementById("preferred-date");
+      const timeEl    = document.getElementById("preferred-time");
+      if(!serviceEl || !dateEl || !timeEl) return;
+
+      const isCenter = (serviceEl.value === "center");
+
+      dateEl.disabled = isCenter;
+      timeEl.disabled = isCenter;
+
+      if(isCenter){
+        dateEl.value = "";
+        timeEl.value = "";
+      }
+    }
+
+    /* =========================
+      FILE UPLOAD HELPERS
+      ========================= */
+    function bytesToMB(bytes){ return (bytes / (1024*1024)).toFixed(2); }
+    
+    function validateFile(file, {maxMB, types}){
+      if(maxMB && file.size > maxMB*1024*1024){
+        return `ไฟล์ ${file.name} ใหญ่เกินไป (${bytesToMB(file.size)}MB) จำกัด ${maxMB}MB`;
+      }
+      if(types && types.length){
+        const ft = (file.type || "").toString();
+        const ok = types.some(t => ft.startsWith(t));
+        if(!ok) return `ไฟล์ ${file.name} ไม่รองรับประเภทนี้`;
+      }
+      return null;
+    }
+    
+    function previewImages(files, containerId, maxCount){
+      const box = document.getElementById(containerId);
+      if(!box) return;
+      box.innerHTML = "";
+
+      const list = Array.from(files).slice(0, maxCount);
+      list.forEach((f, idx) => {
+        const url = URL.createObjectURL(f);
+        const wrap = document.createElement("div");
+        wrap.className = "relative border-2 border-gray-200 rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-all group";
+        wrap.innerHTML = `
+          <img src="${url}" class="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-300" alt="preview">
+          <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent text-white text-[10px] px-2 py-2 truncate">
+            <i class="fas fa-image mr-1"></i>${f.name}
+          </div>
+        `;
+        box.appendChild(wrap);
+      });
+    }
+    
+    function previewVideos(files, containerId, maxCount){
+      const box = document.getElementById(containerId);
+      if(!box) return;
+      box.innerHTML = "";
+
+      const list = Array.from(files).slice(0, maxCount);
+      list.forEach((f) => {
+        const url = URL.createObjectURL(f);
+        const wrap = document.createElement("div");
+        wrap.className = "border-2 border-gray-200 rounded-xl p-3 bg-white shadow-md hover:shadow-lg transition-all";
+        wrap.innerHTML = `
+          <video src="${url}" controls class="w-full h-32 object-contain bg-black rounded-lg mb-2"></video>
+          <div class="text-[10px] text-gray-600 truncate flex items-center gap-1">
+            <i class="fas fa-video text-purple-600"></i>${f.name}
+          </div>
+        `;
+        box.appendChild(wrap);
+      });
+    }
+
+    function handleReceiptImageUpload(event){
+      const files = event.target.files || [];
+      const list = Array.from(files).slice(0, 3);
+      for(const f of list){
+        const err = validateFile(f, {maxMB: 5, types: ["image/"]});
+        if(err){
+          Swal.fire({icon:"error", title:"ไฟล์ไม่ถูกต้อง", text: err});
+          event.target.value = "";
+          document.getElementById("receipt-preview").innerHTML = "";
+          return;
+        }
+      }
+      previewImages(list, "receipt-preview", 3);
+    }
+
+    function handleImageUpload(event){
+      const files = event.target.files || [];
+      const list = Array.from(files).slice(0, 6);
+      for(const f of list){
+        const err = validateFile(f, {maxMB: 5, types: ["image/"]});
+        if(err){
+          Swal.fire({icon:"error", title:"ไฟล์ไม่ถูกต้อง", text: err});
+          event.target.value = "";
+          document.getElementById("image-preview").innerHTML = "";
+          return;
+        }
+      }
+      previewImages(list, "image-preview", 6);
+    }
+
+    function handleVideoUpload(event){
+      const files = event.target.files || [];
+      const list = Array.from(files).slice(0, 2);
+      for(const f of list){
+        const err = validateFile(f, {maxMB: 50, types: ["video/"]});
+        if(err){
+          Swal.fire({icon:"error", title:"ไฟล์ไม่ถูกต้อง", text: err});
+          event.target.value = "";
+          document.getElementById("video-preview").innerHTML = "";
+          return;
+        }
+      }
+      previewVideos(list, "video-preview", 2);
+    }
+
+    /* =========================
+      TRACK TICKET FUNCTIONS
+      ========================= */
+    function toThaiDateTime(val){
+      if(!val) return "-";
+      const d = new Date(val);
+      if(isNaN(d.getTime())) return String(val);
+      const date = d.toLocaleDateString("th-TH", { year:"numeric", month:"long", day:"numeric" });
+      const time = d.toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" });
+      return `${date} เวลา ${time}`;
+    }
+
+    function toThaiShortDate(val){
+      if(!val) return "-";
+      const d = new Date(val);
+      if(isNaN(d.getTime())) return String(val);
+      return d.toLocaleDateString("th-TH", { year:"numeric", month:"2-digit", day:"2-digit" });
+    }
+
+    function mapUrgencyLabel(u){
+      const raw = (u || "").toString().toLowerCase();
+      if(raw.includes("urgent") || raw.includes("ด่วน")) 
+        return { text:"ด่วน", bg:"bg-red-100", fg:"text-red-700", icon:"fa-bolt" };
+      if(raw.includes("normal") || raw.includes("ปกติ") || raw.includes("medium")) 
+        return { text:"ปานกลาง", bg:"bg-yellow-100", fg:"text-yellow-700", icon:"fa-exclamation-circle" };
+      if(raw.includes("low") || raw.includes("ต่ำ")) 
+        return { text:"ต่ำ", bg:"bg-gray-100", fg:"text-gray-700", icon:"fa-info-circle" };
+      return { text: u || "ปานกลาง", bg:"bg-yellow-100", fg:"text-yellow-700", icon:"fa-exclamation-circle" };
+    }
+
+    function mapStatusBadge(status){
+      const s = (status || "").toString();
+      const low = s.toLowerCase();
+      if(low.includes("complete") || low.includes("done") || low.includes("สำเร็จ") || low.includes("เสร็จ")){
+        return { pillBg:"bg-green-100", pillText:"text-green-700", pill:"เสร็จสิ้น", iconBg:"bg-green-100", icon:"fa-check-circle" };
+      }
+      if(low.includes("cancel") || low.includes("ยกเลิก")){
+        return { pillBg:"bg-gray-200", pillText:"text-gray-700", pill:"ยกเลิก", iconBg:"bg-gray-200", icon:"fa-ban" };
+      }
+      if(low.includes("pending") || low.includes("รอดำเนินการ")){
+        return { pillBg:"bg-blue-100", pillText:"text-blue-700", pill:"รอดำเนินการ", iconBg:"bg-blue-100", icon:"fa-hourglass-half" };
+      }
+      return { pillBg:"bg-orange-100", pillText:"text-orange-700", pill:"กำลังดำเนินการ", iconBg:"bg-orange-100", icon:"fa-wrench" };
+    }
+
+    function pickTicketFromResponse(body){
+      return body?.ticket || body?.data?.ticket || body?.data || body || {};
+    }
+
+    function renderTrackResult(ticket, meta){
+      const box = document.getElementById("track-result");
+      if(!box) return;
+
+      const ticketNo = ticket.ticket_number || ticket.ticketNumber || ticket.ticket_no || meta?.inputTicketNo || "-";
+      const statusText = ticket.status_text || ticket.statusText || ticket.status || "กำลังดำเนินการ";
+      const urgencyText = ticket.urgency_text || ticket.urgencyText || ticket.urgency || "ปานกลาง";
+      const customerName = ticket.customer_name || ticket.customerName || ticket.customer?.name || "-";
+      const productName = ticket.product_name || ticket.productName || ticket.brand || ticket.product?.name || "-";
+      const technicianName = ticket.technician_name || ticket.technicianName || ticket.assigned_to_name || ticket.assignee?.name || "รอตรวจสอบ";
+      const problemDesc = ticket.problem_description || ticket.problemDescription || ticket.problem || "-";
+      const createdAt = ticket.created_at || ticket.createdAt || ticket.created_date || null;
+      const updatedAt = ticket.updated_at || ticket.updatedAt || ticket.last_updated || null;
+      const foundDateText = toThaiShortDate(meta?.foundAt || new Date());
+
+      const st = mapStatusBadge(statusText);
+      const ur = mapUrgencyLabel(urgencyText);
+
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="animate-slideUp">
+          <div class="card p-8 mb-6">
+            <div class="text-center mb-6">
+              <div class="mx-auto w-24 h-24 rounded-full bg-green-100 flex items-center justify-center mb-4">
+                <i class="fas fa-check-circle text-5xl text-green-600"></i>
+              </div>
+              <h3 class="text-3xl font-bold text-gray-800 mb-2">พบข้อมูล Ticket</h3>
+              <p class="text-sm text-gray-500">ข้อมูล ณ วันที่ ${foundDateText}</p>
+            </div>
+
+            <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 text-center mb-6">
+              <p class="text-sm text-gray-600 mb-2 font-semibold">หมายเลข Ticket</p>
+              <p class="text-4xl font-extrabold text-blue-600 tracking-wide font-mono">${ticketNo}</p>
+            </div>
+
+            <div class="space-y-4">
+              <div class="card p-5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-14 h-14 rounded-xl ${st.iconBg} flex items-center justify-center flex-shrink-0">
+                    <i class="fas ${st.icon} text-xl text-blue-600"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-gray-500">สถานะปัจจุบัน</p>
+                    <p class="font-bold text-gray-800 text-lg">${statusText}</p>
+                  </div>
+                </div>
+                <span class="px-4 py-2 rounded-full text-sm font-semibold ${st.pillBg} ${st.pillText}">${st.pill}</span>
+              </div>
+
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div class="card p-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+                      <i class="fas fa-user text-lg text-blue-600"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs text-gray-500">ลูกค้า</p>
+                      <p class="font-bold text-gray-800 truncate">${customerName}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card p-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl ${ur.bg} flex items-center justify-center">
+                      <i class="fas ${ur.icon} text-lg ${ur.fg}"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs text-gray-500">ความเร่งด่วน</p>
+                      <p class="font-bold ${ur.fg} truncate">${ur.text}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card p-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center">
+                      <i class="fas fa-box text-lg text-green-600"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs text-gray-500">สินค้า</p>
+                      <p class="font-bold text-gray-800 truncate">${productName}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card p-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
+                      <i class="fas fa-user-cog text-lg text-purple-600"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs text-gray-500">ช่างรับผิดชอบ</p>
+                      <p class="font-bold text-gray-800 truncate">${technicianName}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card p-5">
+                <div class="flex items-start gap-3 mb-3">
+                  <div class="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-comment-dots text-lg text-red-600"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-gray-500 mb-2">รายละเอียดปัญหา</p>
+                    <p class="font-semibold text-gray-800 whitespace-pre-line">${problemDesc}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card p-5">
+                <div class="flex items-start gap-3">
+                  <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-clock text-lg text-gray-600"></i>
+                  </div>
+                  <div class="text-sm text-gray-800 space-y-1">
+                    <p><span class="text-gray-500 font-medium">แจ้งเมื่อ:</span> <span class="font-semibold">${toThaiDateTime(createdAt)}</span></p>
+                    <p><span class="text-gray-500 font-medium">อัปเดตล่าสุด:</span> <span class="font-semibold">${toThaiDateTime(updatedAt)}</span></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="resetTrackUI()"
+                    class="w-full mt-6 bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 rounded-xl hover:shadow-lg transition-all font-semibold text-lg flex items-center justify-center gap-2">
+              <i class="fas fa-search"></i>
+              <span>ค้นหา Ticket อื่น</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function resetTrackUI(){
+      const input = document.getElementById("track-ticket-number");
+      const box = document.getElementById("track-result");
+      if(input) input.value = "";
+      if(box){
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      }
+      if(input) input.focus();
+    }
+
+    async function trackTicket(){
+      const ticketNo = document.getElementById("track-ticket-number").value.trim();
+      if(!ticketNo){
+        Swal.fire({ icon:"error", title:"กรอกไม่ครบ", text:"กรุณากรอกหมายเลข Ticket" });
+        return;
+      }
+
+      const box = document.getElementById("track-result");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="card p-8 animate-scaleIn">
+          <div class="flex items-center gap-4 mb-5">
+            <div class="w-16 h-16 rounded-xl bg-blue-100 flex items-center justify-center">
+              <i class="fas fa-spinner fa-spin text-3xl text-blue-600"></i>
+            </div>
+            <div>
+              <p class="font-bold text-gray-800 text-xl">กำลังค้นหา Ticket</p>
+              <p class="text-gray-500 font-mono">${ticketNo}</p>
+            </div>
+          </div>
+          <div class="h-3 rounded-full bg-gray-200 overflow-hidden">
+            <div class="h-full w-1/2 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full animate-pulse"></div>
+          </div>
+        </div>
+      `;
+
+      try{
+        const res = await axios.get(TRACK_TICKET_API(ticketNo));
+        const body = res?.data || {};
+
+        if(body.success === false){
+          throw new Error(body.message || "ไม่พบข้อมูล Ticket");
+        }
+
+        const t = pickTicketFromResponse(body);
+        renderTrackResult(t, { inputTicketNo: ticketNo, foundAt: new Date() });
+
+      }catch(err){
+        console.error(err);
+        Swal.fire({
+          icon:"error",
+          title:"ไม่พบข้อมูล Ticket",
+          text: err?.response?.data?.message || err?.message || "เกิดข้อผิดพลาด",
+          confirmButtonText:"ตกลง"
+        });
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      }
+    }
+
+    /* =========================
+      UPLOAD PROGRESS
+      ========================= */
+    function openUploadProgress(){
+      const m = document.getElementById("upload-progress-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      setProgress(0, "กำลังเตรียมข้อมูล...", "step-validate", "doing");
+    }
+
+    function closeUploadProgress(){
+      const m = document.getElementById("upload-progress-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function setStepState(stepId, state){
+      const el = document.getElementById(stepId);
+      if(!el) return;
+      const icon = el.querySelector("i");
+      el.classList.remove("text-gray-500","text-green-600","text-blue-600");
+      if(state === "done"){
+        el.classList.add("text-green-600");
+        icon.className = "fas fa-check-circle w-6";
+      }else if(state === "doing"){
+        el.classList.add("text-blue-600");
+        icon.className = "fas fa-spinner fa-spin w-6";
+      }else{
+        el.classList.add("text-gray-500");
+        icon.className = "fas fa-circle w-6 text-gray-300";
+      }
+    }
+
+    function setProgress(pct, statusText, activeStepId, activeState){
+      const bar = document.getElementById("progress-bar");
+      const pctEl = document.getElementById("progress-percentage");
+      const status = document.getElementById("progress-status");
+
+      if(bar) bar.style.width = `${pct}%`;
+      if(pctEl) pctEl.textContent = `${pct}%`;
+      if(status) status.textContent = statusText || "";
+
+      ["step-validate","step-upload-images","step-upload-videos","step-create-ticket","step-send-email"]
+        .forEach(id => setStepState(id, "todo"));
+
+      if(pct >= 20) setStepState("step-validate","done");
+      if(pct >= 40) setStepState("step-upload-images","done");
+      if(pct >= 60) setStepState("step-upload-videos","done");
+      if(pct >= 80) setStepState("step-create-ticket","done");
+
+      if(activeStepId) setStepState(activeStepId, activeState || "doing");
+    }
+
+    /* =========================
+      SUCCESS MODAL
+      ========================= */
+    function showSuccessModal({ticketNo, customerName, productName}){
+      document.getElementById("success-ticket-number").textContent = ticketNo || "-";
+      document.getElementById("success-customer-name").textContent = customerName || "-";
+      document.getElementById("success-product-name").textContent = productName || "-";
+
+      const m = document.getElementById("success-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeSuccessModal(){
+      const m = document.getElementById("success-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+      showSection("welcome");
+    }
+
+    /* =========================
+      FORM SUBMIT
+      ========================= */
+    async function handleTicketSubmit(e){
+      if(e?.preventDefault) e.preventDefault();
+
+      const form = e?.target || document.getElementById("ticket-form");
+      if(!form){
+        Swal.fire({ icon:"error", title:"ไม่พบฟอร์ม" });
+        return;
+      }
+
+      const fdPlain = new FormData(form);
+
+      const customerName  = (fdPlain.get("customer_name") || "").toString().trim();
+      const customerEmail = (fdPlain.get("customer_email") || "").toString().trim();
+      const serialNumber  = (fdPlain.get("serial_number") || "").toString().trim();
+      const problemDesc   = (fdPlain.get("problem_description") || "").toString().trim();
+      const brand   = (fdPlain.get("brand") || "").toString().trim();
+      const modelFG = (fdPlain.get("model_fg") || "").toString().trim();
+      const productName = `${brand} ${modelFG}`.trim() || modelFG || brand;
+
+      if(!customerName || !customerEmail || !serialNumber || !modelFG || !problemDesc){
+        Swal.fire({ icon:"error", title:"กรอกไม่ครบ", text:"กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบ" });
+        return;
+      }
+
+      const payload = new FormData();
+      for (const [k, v] of fdPlain.entries()) {
+        if (k === "receiptImages" || k === "images" || k === "videos") continue;
+        payload.append(k, v);
+      }
+
+      const receiptInput = document.getElementById("receipt-images");
+      const imgInput     = document.getElementById("problem-images");
+      const vidInput     = document.getElementById("problem-videos");
+
+      const receiptFiles = receiptInput?.files ? Array.from(receiptInput.files).slice(0,3) : [];
+      const imageFiles   = imgInput?.files ? Array.from(imgInput.files).slice(0,6) : [];
+      const videoFiles   = vidInput?.files ? Array.from(vidInput.files).slice(0,2) : [];
+
+      receiptFiles.forEach(f => payload.append("receiptImages", f));
+      imageFiles.forEach(f => payload.append("images", f));
+      videoFiles.forEach(f => payload.append("videos", f));
+
+      openUploadProgress();
+      setProgress(10, "กำลังตรวจสอบข้อมูล...", "step-validate", "doing");
+
+      try{
+        const res = await axios.post(CREATE_TICKET_API, payload, {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: (evt) => {
+            const total = evt.total || 0;
+            const loaded = evt.loaded || 0;
+            if(total > 0){
+              const pctUpload = Math.round((loaded / total) * 100);
+              const mapped = Math.min(85, 20 + Math.round(pctUpload * 0.65));
+
+              if (mapped < 40) setProgress(mapped, "กำลังอัปโหลดรูปภาพ...", "step-upload-images", "doing");
+              else if (mapped < 60) setProgress(mapped, "กำลังอัปโหลดวิดีโอ...", "step-upload-videos", "doing");
+              else setProgress(mapped, "กำลังอัปโหลดไฟล์...", "step-upload-videos", "doing");
+            }
+          }
+        });
+
+        const body = res?.data || {};
+        if(!body.success) throw new Error(body.message || "Create ticket failed");
+
+        setProgress(90, "กำลังสร้างรายการแจ้งซ่อม...", "step-create-ticket", "doing");
+        setProgress(98, "กำลังส่งอีเมลยืนยัน...", "step-send-email", "doing");
+        setProgress(100, "เสร็จสิ้น", "step-send-email", "done");
+        closeUploadProgress();
+
+        const t = body.ticket || body?.data?.ticket || body.data || {};
+        const ticketNo = t.ticket_number || t.ticketNumber || t.ticket_no || "-";
+
+        showSuccessModal({
+          ticketNo,
+          customerName: t.customer_name || customerName,
+          productName: t.product_name || t.productName || productName || t.brand || "-"
+        });
+
+        form.reset();
+        document.getElementById("receipt-preview").innerHTML = "";
+        document.getElementById("image-preview").innerHTML = "";
+        document.getElementById("video-preview").innerHTML = "";
+        togglePreferredScheduleByService();
+
+      }catch(err){
+        console.error(err);
+        closeUploadProgress();
+        Swal.fire({ icon:"error", title:"ส่งข้อมูลไม่สำเร็จ", text: err?.response?.data?.message || err?.message || "เกิดข้อผิดพลาด" });
+      }
+    }
+
+    /* =========================
+      TERMS
+      ========================= */
+    async function loadTermsSettings() {
+      try {
+        const res = await axios.get(TERMS_API);
+        if (res.data?.success) termsSettings = res.data.data || res.data.settings || null;
+      } catch (e) {}
+
+      if (!termsSettings) {
+        try {
+          termsSettings = JSON.parse(localStorage.getItem("terms_settings") || "null");
+        } catch (e) {}
+      }
+
+      if (!termsSettings) termsSettings = getDefaultTerms();
+      return termsSettings;
+    }
+
+    function getDefaultTerms() {
+      return {
+        main_title: "เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม",
+        intro_text: "บริษัท ฟาซิแคร์ จำกัด รับสินค้าเข้าตรวจสอบและ/หรือซ่อมบำรุง ตามเงื่อนไขดังต่อไปนี้",
+        term1_title: "1. ความรับผิดชอบด้านการขนส่ง",
+        term1_content: "ลูกค้าเป็นผู้รับผิดชอบค่าใช้จ่ายในการขนส่งสินค้าไป–กลับทั้งหมด|บริษัทไม่รับผิดชอบต่อความเสียหายระหว่างการขนส่ง",
+        term2_title: "2. สภาพสินค้าและอุปกรณ์",
+        term2_content: "ลูกค้าต้องถอดอุปกรณ์เสริมออกก่อนส่งซ่อม|บริษัทไม่รับผิดชอบต่อการสูญหายของอุปกรณ์ที่ไม่ได้เป็นส่วนหนึ่งของตัวสินค้า",
+        term3_title: "3. การตรวจสอบและการรับประกัน",
+        term3_content: "สินค้าจะต้องผ่านการตรวจสอบโดยช่างของบริษัทก่อน|บริษัทขอสงวนสิทธิ์พิจารณาเป็นงานซ่อมนอกประกัน",
+        term4_title: "4. ระยะเวลาและการอนุมัติการซ่อม",
+        term4_content: "ระยะเวลาซ่อมขึ้นอยู่กับลักษณะของปัญหาและความพร้อมของอะไหล่|บริษัทจะดำเนินการซ่อมเมื่อได้รับการอนุมัติค่าใช้จ่ายจากลูกค้าแล้ว",
+        term5_title: "5. การรับคืนสินค้า",
+        term5_content: "ลูกค้าต้องติดต่อกลับภายใน 30 วันนับจากวันที่บริษัทแจ้ง|สินค้าที่ซ่อมเสร็จแล้วต้องรับคืนภายในระยะเวลาที่แจ้ง",
+        acceptance_text: "ข้าพเจ้ายินยอมปฏิบัติตามเงื่อนไขทุกประการ"
+      };
+    }
+
+    function renderTermsHTML(ts) {
+      let html = `<div class="text-center mb-6"><h2 class="text-xl font-bold text-gray-800 mb-2">${ts.main_title || ""}</h2><p class="text-sm text-gray-600">${ts.intro_text || ""}</p></div>`;
+
+      // Support new format with terms array
+      if (ts.terms && Array.isArray(ts.terms)) {
+        ts.terms.forEach((term) => {
+          if (!term.title) return;
+          html += `<h3 class="font-bold mt-4 mb-2 text-gray-800 text-base">${term.title}</h3>`;
+          if (term.items && Array.isArray(term.items)) {
+            term.items.forEach((item, idx) => {
+              const itemNum = term.title.match(/^\d+/)?.[0] || '';
+              html += `<p class="ml-4 mb-2 leading-relaxed text-gray-700 text-sm">${itemNum}.${idx + 1} ${item}</p>`;
+            });
+          }
+        });
+      } else {
+        // Fallback to old format
+        for (let i = 1; i <= 5; i++) {
+          const title = ts[`term${i}_title`];
+          const content = ts[`term${i}_content`];
+          if (!title || !content) continue;
+          const items = content.split("|").map(x => x.trim()).filter(Boolean);
+          html += `<h3 class="font-bold mt-4 mb-2 text-gray-800 text-base">${title}</h3>`;
+          items.forEach((it, idx) => {
+            html += `<p class="ml-4 mb-2 leading-relaxed text-gray-700 text-sm">${i}.${idx + 1} ${it}</p>`;
+          });
+        }
+      }
+
+      if (ts.acceptance_text) {
+        html += `<div class="mt-6 p-4 rounded-lg border-2 border-yellow-400 bg-yellow-50 text-sm text-gray-800 font-medium">${ts.acceptance_text}</div>`;
+      }
+      return html;
+    }
+
+    async function openTermsPopup(){
+      const box = document.getElementById("terms-content");
+      if (box) box.innerHTML = `<div class="text-center py-6"><i class="fas fa-spinner fa-spin mr-2"></i>กำลังโหลดเงื่อนไข...</div>`;
+
+      await loadTermsSettings();
+      if (box) box.innerHTML = renderTermsHTML(termsSettings);
+
+      const m = document.getElementById("terms-popup");
+      if(!m) return;
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeTermsPopup(){
+      const m = document.getElementById("terms-popup");
+      if(!m) return;
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function interceptTicketSubmitToTerms(e){
+      e.preventDefault();
+      __pendingTicketForm = e.target;
+      openTermsPopup();
+    }
+
+    async function confirmTermsAndSubmit(){
+      if(!__pendingTicketForm){
+        closeTermsPopup();
+        return;
+      }
+      closeTermsPopup();
+      await handleTicketSubmit({ preventDefault: () => {}, target: __pendingTicketForm });
+      __pendingTicketForm = null;
+    }
+
+    function handlePrintTerms(){ window.print(); }
+    function saveTermsPDF(){
+      Swal.fire({
+        icon:"info",
+        title:"บันทึก PDF",
+        text:"กดพิมพ์และเลือก Save as PDF ได้เลย",
+        confirmButtonText:"ตกลง"
+      });
+    }
+
+    /* =========================
+      INITIALIZATION
+      ========================= */
+    window.addEventListener("DOMContentLoaded", () => {
+      updateAuthUI();
+      showSection("welcome");
+      loadProblemTypes();
+
+      const form = document.getElementById("ticket-form");
+      if(form) form.addEventListener("submit", interceptTicketSubmitToTerms);
+
+      const serviceEl = document.getElementById("service-type");
+      if(serviceEl) serviceEl.addEventListener("change", togglePreferredScheduleByService);
+      togglePreferredScheduleByService();
+
+      const trackInput = document.getElementById("track-ticket-number");
+      if(trackInput){
+        trackInput.addEventListener("keydown", (e) => {
+          if(e.key === "Enter"){ e.preventDefault(); trackTicket(); }
+        });
+      }
+    });
+    
+    window.addEventListener("focus", () => updateAuthUI());
+    window.addEventListener("storage", (e) => {
+      if(e.key === AUTH_TOKEN_KEY || e.key === AUTH_USER_KEY) updateAuthUI();
+    });
+  </script>
+</body>
+</html>

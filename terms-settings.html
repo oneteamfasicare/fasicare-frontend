@@ -1,0 +1,501 @@
+<!-- public/terms-settings.html -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตั้งค่าเงื่อนไขการรับสินค้า - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal: #14B8A6;
+      --brand-teal-dark: #0D9488;
+      --brand-teal-light: #5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <!-- Navigation will be inserted by responsive-nav.js -->
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto p-6 max-w-6xl">
+    <!-- Loading State -->
+    <div id="loading" class="flex justify-center items-center py-20">
+      <div class="text-center">
+        <i class="fas fa-spinner fa-spin text-5xl text-blue-500 mb-4"></i>
+        <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+
+    <!-- Settings Content -->
+    <div id="settings-content" class="hidden">
+      <!-- Instructions -->
+      <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6">
+        <div class="flex items-start">
+          <i class="fas fa-info-circle text-blue-500 text-xl mr-3 mt-1"></i>
+          <div>
+            <h3 class="font-bold text-blue-800 mb-1">คำแนะนำ</h3>
+            <p class="text-sm text-blue-700">
+              แก้ไขข้อความเงื่อนไขให้เหมาะสมกับธุรกิจของคุณ ระบบจะบันทึกและใช้ในเอกสารเงื่อนไขการรับสินค้า
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form id="terms-form" onsubmit="saveTermsSettings(event)">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Left Column - Form -->
+          <div class="space-y-6">
+
+            <!-- Header Text -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-heading text-blue-500 mr-2"></i>ข้อความหัวเรื่อง
+              </h3>
+
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวเรื่องหลัก</label>
+                  <input type="text" id="main-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                         placeholder="เช่น เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม">
+                </div>
+
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">ข้อความนำ</label>
+                  <textarea id="intro-text" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                            placeholder="เช่น บริษัท... รับสินค้าเข้าตรวจสอบและ/หรือซ่อมบำรุง..."></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Term 1 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-list-ol text-green-500 mr-2"></i>เงื่อนไขข้อที่ 1
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวข้อ</label>
+                  <input type="text" id="term1-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                         placeholder="เช่น ความรับผิดชอบด้านการขนส่ง">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">รายละเอียด (แยกแต่ละข้อด้วย | )</label>
+                  <textarea id="term1-content" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                            placeholder="ข้อ 1.1 |ข้อ 1.2 |ข้อ 1.3"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Term 2 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-list-ol text-green-500 mr-2"></i>เงื่อนไขข้อที่ 2
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวข้อ</label>
+                  <input type="text" id="term2-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">รายละเอียด (แยกแต่ละข้อด้วย | )</label>
+                  <textarea id="term2-content" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Term 3 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-list-ol text-green-500 mr-2"></i>เงื่อนไขข้อที่ 3
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวข้อ</label>
+                  <input type="text" id="term3-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">รายละเอียด (แยกแต่ละข้อด้วย | )</label>
+                  <textarea id="term3-content" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Term 4 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-list-ol text-green-500 mr-2"></i>เงื่อนไขข้อที่ 4
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวข้อ</label>
+                  <input type="text" id="term4-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">รายละเอียด (แยกแต่ละข้อด้วย | )</label>
+                  <textarea id="term4-content" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Term 5 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-list-ol text-green-500 mr-2"></i>เงื่อนไขข้อที่ 5
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">หัวข้อ</label>
+                  <input type="text" id="term5-title" required
+                         class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">รายละเอียด (แยกแต่ละข้อด้วย | )</label>
+                  <textarea id="term5-content" rows="3" required
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Acceptance Text -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-check-circle text-purple-500 mr-2"></i>ข้อความรับทราบ
+              </h3>
+              <textarea id="acceptance-text" rows="2" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                        placeholder="เช่น ข้าพเจ้าได้อ่านและเข้าใจเงื่อนไข..."></textarea>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-4">
+              <button type="submit"
+                      class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md">
+                <i class="fas fa-save mr-2"></i>บันทึกการตั้งค่า
+              </button>
+              <button type="button" onclick="resetToDefault()"
+                      class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md">
+                <i class="fas fa-undo mr-2"></i>ค่าเริ่มต้น
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Right Column - Preview -->
+          <div class="lg:sticky lg:top-6">
+            <div class="bg-white rounded-lg shadow-md p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center">
+                  <i class="fas fa-eye text-green-500 mr-2"></i>ตัวอย่างการแสดงผล
+                </h3>
+                <button type="button" onclick="previewFullDocument()"
+                        class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm">
+                  <i class="fas fa-external-link-alt mr-2"></i>ดูเต็มหน้า
+                </button>
+              </div>
+
+              <div id="preview-content" class="bg-gray-50 border-2 border-gray-200 rounded-lg p-4 max-h-[800px] overflow-y-auto text-xs">
+                <div class="text-center mb-3">
+                  <h4 id="preview-title" class="font-bold text-sm mb-1">เงื่อนไขการรับสินค้า</h4>
+                </div>
+                <p id="preview-intro" class="mb-3 text-gray-700"></p>
+                <div id="preview-terms" class="space-y-2"></div>
+                <p id="preview-acceptance" class="mt-3 text-gray-700 text-xs"></p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+
+    // ===== Swal helpers =====
+    const swalInfo = (title, text='') => Swal.fire({ icon:'info', title, text });
+    const swalOk   = (title, text='') => Swal.fire({ icon:'success', title, text, timer: 1400, showConfirmButton:false });
+    const swalWarn = (title, text='') => Swal.fire({ icon:'warning', title, text });
+
+    // Check authentication
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user.email) {
+        swalWarn('กรุณาเข้าสู่ระบบก่อน').then(() => {
+          window.location.href = '/login-test.html';
+        });
+        return false;
+      }
+
+      currentUser = user;
+
+      if (user.role !== 'admin') {
+        swalWarn('คุณไม่มีสิทธิ์เข้าถึงหน้านี้').then(() => {
+          window.location.href = '/dashboard-test.html';
+        });
+        return false;
+      }
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // Default (LOCAL FORMAT for UI)
+    function getDefaultTermsLocal() {
+      return {
+        main_title: 'เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม',
+        intro_text: 'บริษัท ฟาซิแคร์ จำกัด รับสินค้าเข้าตรวจสอบและ/หรือซ่อมบำรุง ตามเงื่อนไขดังต่อไปนี้ โดยผู้ส่งสินค้ารับทราบและยินยอมทุกประการ',
+        term1_title: '1. ความรับผิดชอบด้านการขนส่ง',
+        term1_content: 'ลูกค้าเป็นผู้รับผิดชอบค่าใช้จ่ายในการขนส่งสินค้าไป–กลับทั้งหมด เว้นแต่บริษัทจะมีการแจ้งเป็นลายลักษณ์อักษรเป็นกรณีพิเศษ|บริษัทไม่รับผิดชอบต่อความเสียหาย สูญหาย หรือการชำรุดที่เกิดขึ้นระหว่างการขนส่ง ในกรณีที่ลูกค้าเป็นผู้จัดส่งหรือเลือกผู้ให้บริการขนส่งเอง',
+        term2_title: '2. สภาพสินค้าและอุปกรณ์',
+        term2_content: 'ลูกค้าต้องถอดอุปกรณ์เสริม สิ่งของส่วนตัว หรืออุปกรณ์ที่ไม่ใช่ส่วนประกอบมาตรฐานของสินค้าออกก่อนส่งซ่อม|บริษัทไม่รับผิดชอบต่อการสูญหายหรือความเสียหายของอุปกรณ์หรือสิ่งของที่ไม่ได้เป็นส่วนหนึ่งของตัวสินค้า',
+        term3_title: '3. การตรวจสอบและการรับประกัน',
+        term3_content: 'สินค้าทุกชิ้นจะต้องผ่านการตรวจสอบโดยช่างของบริษัทก่อนพิจารณาสถานะการซ่อม|กรณีตรวจพบว่าสินค้าเสียหายจากการใช้งานผิดวิธี การกระแทก การดัดแปลง หรือสาเหตุอื่นที่ไม่อยู่ในเงื่อนไขการรับประกัน บริษัทขอสงวนสิทธิ์พิจารณาเป็นงานซ่อมนอกประกัน และจะแจ้งค่าใช้จ่ายให้ลูกค้าทราบก่อนดำเนินการ',
+        term4_title: '4. ระยะเวลาและการอนุมัติการซ่อม',
+        term4_content: 'ระยะเวลาซ่อมขึ้นอยู่กับลักษณะของปัญหาและความพร้อมของอะไหล่|บริษัทจะดำเนินการซ่อมเมื่อได้รับการอนุมัติค่าใช้จ่ายจากลูกค้าแล้วเท่านั้น',
+        term5_title: '5. การรับคืนสินค้า',
+        term5_content: 'กรณีลูกค้าไม่อนุมัติค่าซ่อมหรือไม่ติดต่อกลับภายในระยะเวลา 30 วันนับจากวันที่บริษัทแจ้งผลการตรวจสอบ บริษัทขอสงวนสิทธิ์ในการคิดค่าฝากเก็บสินค้า หรือดำเนินการตามความเหมาะสม|สินค้าที่ซ่อมเสร็จแล้ว ลูกค้าต้องรับคืนภายในระยะเวลาที่บริษัทแจ้ง',
+        acceptance_text: 'ข้าพเจ้าได้อ่านและเข้าใจเงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ/ซ่อมของบริษัท ฟาซิแคร์ จำกัด เป็นอย่างดี และยินยอมปฏิบัติตามทุกประการ'
+      };
+    }
+
+    // Fill form from LOCAL format (UI)
+    function fillFormFromLocal(data) {
+      data = data || {};
+      document.getElementById('main-title').value = data.main_title || '';
+      document.getElementById('intro-text').value = data.intro_text || '';
+
+      for (let i = 1; i <= 5; i++) {
+        document.getElementById(`term${i}-title`).value = data[`term${i}_title`] || '';
+        document.getElementById(`term${i}-content`).value = data[`term${i}_content`] || '';
+      }
+
+      document.getElementById('acceptance-text').value = data.acceptance_text || '';
+      updatePreview();
+    }
+
+    // Fill form from API format (backend)
+    function fillFormFromApi(apiData) {
+      const local = {
+        main_title: apiData?.main_title || '',
+        intro_text: apiData?.intro_text || '',
+        acceptance_text: apiData?.acceptance_text || '' // ✅ use API if provided
+      };
+
+      const termsArr = Array.isArray(apiData?.terms) ? apiData.terms : [];
+      for (let i = 1; i <= 5; i++) {
+        const t = termsArr[i - 1] || {};
+        local[`term${i}_title`] = t.title || '';
+        local[`term${i}_content`] = Array.isArray(t.items) ? t.items.join('|') : '';
+      }
+
+      // ถ้ามี localStorage เก็บ acceptance_text ไว้ ก็เติมคืนให้ (optional override)
+      try {
+        const savedLocal = JSON.parse(localStorage.getItem('terms_settings_local') || 'null');
+        if (savedLocal?.acceptance_text) local.acceptance_text = savedLocal.acceptance_text;
+      } catch {}
+
+      fillFormFromLocal(local);
+    }
+
+    // Get LOCAL form data (UI)
+    function getFormData() {
+      return {
+        main_title: document.getElementById('main-title').value,
+        intro_text: document.getElementById('intro-text').value,
+        term1_title: document.getElementById('term1-title').value,
+        term1_content: document.getElementById('term1-content').value,
+        term2_title: document.getElementById('term2-title').value,
+        term2_content: document.getElementById('term2-content').value,
+        term3_title: document.getElementById('term3-title').value,
+        term3_content: document.getElementById('term3-content').value,
+        term4_title: document.getElementById('term4-title').value,
+        term4_content: document.getElementById('term4-content').value,
+        term5_title: document.getElementById('term5-title').value,
+        term5_content: document.getElementById('term5-content').value,
+        acceptance_text: document.getElementById('acceptance-text').value
+      };
+    }
+
+    // Build API payload to match backend schema
+    function buildApiPayloadFromForm() {
+      const main_title = document.getElementById('main-title').value.trim();
+      const intro_text = document.getElementById('intro-text').value.trim();
+
+      const terms = [];
+      for (let i = 1; i <= 5; i++) {
+        const title = document.getElementById(`term${i}-title`).value.trim();
+        const content = document.getElementById(`term${i}-content`).value || '';
+        const items = content.split('|').map(s => s.trim()).filter(Boolean);
+
+        // เก็บเฉพาะที่มีข้อมูล
+        if (title || items.length) terms.push({ title, items });
+      }
+
+      return { main_title, intro_text, terms };
+    }
+
+    // Update preview
+    function updatePreview() {
+      const data = getFormData();
+
+      document.getElementById('preview-title').textContent = data.main_title || '';
+      document.getElementById('preview-intro').textContent = data.intro_text || '';
+      document.getElementById('preview-acceptance').textContent = data.acceptance_text || '';
+
+      let termsHtml = '';
+      for (let i = 1; i <= 5; i++) {
+        const title = data[`term${i}_title`];
+        const content = data[`term${i}_content`];
+        if (title && content) {
+          const items = content.split('|').map(item => item.trim()).filter(Boolean);
+          termsHtml += `
+            <div class="mb-2">
+              <p class="font-bold text-gray-800">${escapeHtml(title)}</p>
+              ${items.map((item, idx) => `<p class="ml-3 text-gray-700">${i}.${idx + 1} ${escapeHtml(item)}</p>`).join('')}
+            </div>
+          `;
+        }
+      }
+      document.getElementById('preview-terms').innerHTML = termsHtml;
+    }
+
+    // Basic HTML escape (กัน XSS จาก input)
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Load terms settings (GET /api/terms/settings)
+    async function loadTermsSettings() {
+      try {
+        const response = await axios.get(`${API_URL}/terms/settings`);
+        const payload = response?.data;
+
+        // ✅ use API only when it has real terms
+        if (
+          payload?.success &&
+          payload?.data &&
+          Array.isArray(payload.data.terms) &&
+          payload.data.terms.length > 0
+        ) {
+          fillFormFromApi(payload.data);
+        } else {
+          // fallback local
+          const saved = JSON.parse(localStorage.getItem('terms_settings_local') || 'null');
+          fillFormFromLocal(saved || getDefaultTermsLocal());
+        }
+      } catch (error) {
+        const saved = JSON.parse(localStorage.getItem('terms_settings_local') || 'null');
+        fillFormFromLocal(saved || getDefaultTermsLocal());
+      }
+
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('settings-content').classList.remove('hidden');
+    }
+
+    // Save terms settings (POST /api/terms/settings)
+    async function saveTermsSettings(e) {
+      e.preventDefault();
+
+      // เก็บ local (รวม acceptance_text) กันหาย
+      const local = getFormData();
+      localStorage.setItem('terms_settings_local', JSON.stringify(local));
+
+      // ส่งเข้า DB ด้วย format ที่ backend รับ
+      const apiPayload = buildApiPayloadFromForm();
+
+      try {
+        const response = await axios.post(`${API_URL}/terms/settings`, apiPayload);
+
+        if (response?.data?.success) {
+          await swalOk('✅ บันทึกการตั้งค่าเรียบร้อยแล้ว');
+          await loadTermsSettings(); // โหลดค่าจริงล่าสุดจาก DB
+        } else {
+          await swalInfo('⚠️ บันทึกในเบราว์เซอร์แล้ว', 'API ตอบกลับไม่สำเร็จ');
+        }
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        await swalInfo('⚠️ บันทึกในเบราว์เซอร์แล้ว', 'API ยังไม่พร้อมหรือมีปัญหา');
+      }
+    }
+
+    // Reset to default
+    async function resetToDefault() {
+      const ok = await Swal.fire({
+        icon: 'warning',
+        title: 'รีเซ็ตเป็นค่าเริ่มต้น?',
+        text: 'คุณต้องการรีเซ็ตข้อความทั้งหมดเป็นค่าเริ่มต้นใช่หรือไม่?',
+        showCancelButton: true,
+        confirmButtonText: 'รีเซ็ต',
+        cancelButtonText: 'ยกเลิก'
+      });
+
+      if (ok.isConfirmed) {
+        fillFormFromLocal(getDefaultTermsLocal());
+        localStorage.setItem('terms_settings_local', JSON.stringify(getDefaultTermsLocal()));
+        await swalOk('รีเซ็ตเรียบร้อย');
+      }
+    }
+
+    // Preview full document
+    function previewFullDocument() {
+      window.open('/service-agreement.html?doc=terms&preview=1', '_blank');
+    }
+
+    function goToDashboard() { window.location.href = '/dashboard-test.html'; }
+    function logout() {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('user');
+      window.location.href = '/login-test.html';
+    }
+
+    // Auto-update preview
+    document.addEventListener('DOMContentLoaded', () => {
+      const inputs = document.querySelectorAll('input, textarea');
+      inputs.forEach(input => input.addEventListener('input', updatePreview));
+    });
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (checkAuth()) loadTermsSettings();
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

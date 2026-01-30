@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการผู้ใช้ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-purple: #9333ea;
+      --brand-purple-dark: #7e22ce;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+    /* ========= Action buttons (Edit / Delete / Lock) ========= */
+    .action-group { display: inline-flex; gap: 8px; }
+    .action-btn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      height:38px;
+      width:38px;
+      border-radius:12px;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
+      box-shadow: 0 1px 0 rgba(15, 23, 42, .05);
+    }
+    .action-btn:active{ transform: translateY(0); }
+
+    .action-edit{
+      background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
+      color:#4f46e5;
+      border: 1px solid rgba(79,70,229,.15);
+    }
+    .action-edit:hover{
+      transform: translateY(-1px);
+      box-shadow: 0 10px 20px rgba(79,70,229,.10);
+    }
+
+    .action-delete{
+      background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);
+      color:#e11d48;
+      border: 1px solid rgba(225,29,72,.15);
+    }
+    .action-delete:hover{
+      transform: translateY(-1px);
+      box-shadow: 0 10px 20px rgba(225,29,72,.10);
+    }
+
+    .action-lock{
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      color:#94a3b8;
+      border: 1px solid rgba(148,163,184,.35);
+      cursor:not-allowed;
+      opacity:.85;
+    }
+
+    .action-divider{
+      width:1px;
+      height:24px;
+      background:#e2e8f0;
+      align-self:center;
+      border-radius:999px;
+    }
+
+    .action-tip{
+      display:none;
+      position:absolute;
+      top:-36px;
+      right:0;
+      background:#0f172a;
+      color:#fff;
+      font-size:11px;
+      padding:6px 10px;
+      border-radius:10px;
+      white-space:nowrap;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, .25);
+    }
+    .action-wrap{
+      position:relative;
+      display:inline-flex;
+      justify-content:flex-end;
+    }
+    .action-wrap:hover .action-tip{ display:block; }
+
+    @media (prefers-reduced-motion: reduce){
+      .action-btn{ transition:none; }
+      .action-edit:hover, .action-delete:hover{ transform:none; }
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-[#F8FAFC] antialiased">
+  <div id="nav-placeholder"></div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          จัดการผู้ใช้ <span class="text-purple-600">ระบบ</span>
+        </h1>
+        <p class="text-slate-500 mt-1">บริหารจัดการบัญชีผู้ใช้งานและกำหนดสิทธิ์การเข้าถึง</p>
+      </div>
+      <button
+        onclick="openCreateUserModal()"
+        class="inline-flex items-center justify-center px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-purple-100 hover:-translate-y-0.5 active:scale-95"
+      >
+        <i class="fas fa-plus-circle mr-2 text-lg"></i>สร้างผู้ใช้ใหม่
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ผู้ใช้ทั้งหมด</p>
+            <h3 class="text-2xl font-bold text-slate-800 mt-1" id="totalUsers">0</h3>
+          </div>
+          <div class="h-12 w-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500 text-xl shadow-inner">
+            <i class="fas fa-users"></i>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ใช้งานอยู่</p>
+            <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="activeUsers">0</h3>
+          </div>
+          <div class="h-12 w-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-500 text-xl shadow-inner">
+            <i class="fas fa-user-check"></i>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ระงับการใช้งาน</p>
+            <h3 class="text-2xl font-bold text-rose-600 mt-1" id="inactiveUsers">0</h3>
+          </div>
+          <div class="h-12 w-12 bg-rose-50 rounded-xl flex items-center justify-center text-rose-500 text-xl shadow-inner">
+            <i class="fas fa-user-slash"></i>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">บทบาทสิทธิ์</p>
+            <h3 class="text-2xl font-bold text-purple-600 mt-1" id="totalRoles">0</h3>
+          </div>
+          <div class="h-12 w-12 bg-purple-50 rounded-xl flex items-center justify-center text-purple-500 text-xl shadow-inner">
+            <i class="fas fa-shield-alt"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div class="md:col-span-6 relative group">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 group-focus-within:text-purple-500 transition-colors">
+            <i class="fas fa-search text-sm"></i>
+          </span>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="ค้นหาชื่อ, อีเมล หรือข้อมูล..."
+            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white focus:border-purple-500 transition-all outline-none text-slate-700"
+            oninput="filterUsers()"
+          />
+        </div>
+        <div class="md:col-span-3">
+          <select
+            id="roleFilter"
+            onchange="filterUsers()"
+            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none cursor-pointer text-slate-600 font-medium"
+          >
+            <option value="">ทุกบทบาท</option>
+          </select>
+        </div>
+        <div class="md:col-span-3">
+          <select
+            id="statusFilter"
+            onchange="filterUsers()"
+            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none cursor-pointer text-slate-600 font-medium"
+          >
+            <option value="">ทุกสถานะ</option>
+            <option value="active">ใช้งานอยู่</option>
+            <option value="inactive">ระงับ</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="usersCardsWrap" class="md:hidden space-y-4"></div>
+
+    <div class="hidden md:block bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200">
+          <thead class="bg-slate-50/50">
+            <tr>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">ลำดับ</th>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">ข้อมูลผู้ใช้</th>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">อีเมล / รหัสผ่าน</th>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">บทบาท</th>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">สถานะ</th>
+              <th class="px-6 py-4 text-left text-[11px] font-bold text-slate-500 uppercase tracking-widest">สร้างเมื่อ</th>
+              <th class="px-6 py-4 text-right text-[11px] font-bold text-slate-500 uppercase tracking-widest">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="usersTable" class="bg-white divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-5 bg-white border-b border-slate-100 flex justify-between items-center">
+        <h3 id="userModalTitle" class="text-xl font-bold text-slate-800 flex items-center">
+          <i class="fas fa-user-plus mr-3 text-purple-600"></i>สร้างผู้ใช้ใหม่
+        </h3>
+        <button onclick="closeUserModal()" class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 h-8 w-8 rounded-lg transition-all">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <form id="userForm" class="p-6 overflow-y-auto custom-scrollbar flex-1">
+        <input type="hidden" id="userId" />
+
+        <div class="space-y-5">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">ชื่อ-นามสกุล <span class="text-red-500">*</span></label>
+            <input type="text" id="userFullName" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition-all" placeholder="เช่น สมชาย ใจดี" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">อีเมล <span class="text-red-500">*</span></label>
+            <input type="email" id="userEmail" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition-all" placeholder="example@fasicare.com" />
+          </div>
+
+          <div id="passwordField">
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">รหัสผ่าน <span class="text-red-500">*</span></label>
+            <input type="password" id="userPassword" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition-all" placeholder="ขั้นต่ำ 8 ตัวอักษร" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">บทบาท <span class="text-red-500">*</span></label>
+              <select id="userRoleId" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition-all cursor-pointer">
+                <option value="">เลือกบทบาท</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">สถานะ <span class="text-red-500">*</span></label>
+              <select id="userStatus" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition-all cursor-pointer">
+                <option value="active">ใช้งานอยู่</option>
+                <option value="inactive">ระงับการใช้งาน</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+        <button type="button" onclick="closeUserModal()" class="px-5 py-2.5 font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition-all">ยกเลิก</button>
+        <button form="userForm" type="submit" class="px-8 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl transition-all shadow-md shadow-purple-100">บันทึกข้อมูล</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    axios.defaults.headers.common["Content-Type"] = "application/json";
+    axios.defaults.timeout = 10000;
+
+    axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        console.error("Axios error:", error);
+        if (error.code === "ECONNABORTED") {
+          error.message = "คำขอใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง";
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    const swalToast = (icon, title) => {
+      return Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon,
+        title,
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+      });
+    };
+
+    const swalError = (title, text = "") => {
+      return Swal.fire({
+        icon: "error",
+        title,
+        text,
+        confirmButtonText: "ตกลง",
+        confirmButtonColor: "#9333ea",
+      });
+    };
+
+    const swalSuccess = (title, text = "") => {
+      return Swal.fire({
+        icon: "success",
+        title,
+        text,
+        confirmButtonText: "ตกลง",
+        confirmButtonColor: "#9333ea",
+      });
+    };
+
+    const swalConfirm = async ({ title, text, confirmText = "ยืนยัน", cancelText = "ยกเลิก", icon = "warning" }) => {
+      return await Swal.fire({
+        icon,
+        title,
+        text,
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: cancelText,
+        confirmButtonColor: "#e11d48",
+        cancelButtonColor: "#64748b",
+        reverseButtons: true,
+      });
+    };
+
+    const swalLoading = (title = "กำลังทำรายการ...") => {
+      Swal.fire({
+        title,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+      });
+    };
+
+    let allUsers = [];
+    let allRoles = [];
+    let filteredUsers = [];
+    let currentEditingUserId = null;
+
+    function checkAuth() {
+      const authToken = localStorage.getItem("auth_token");
+      const userStr = localStorage.getItem("user");
+
+      if (!authToken || !userStr) {
+        Swal.fire({
+          icon: "warning",
+          title: "กรุณาเข้าสู่ระบบก่อน",
+          confirmButtonText: "ไปหน้าเข้าสู่ระบบ",
+        }).then(() => {
+          window.location.href = "/login-test.html";
+        });
+        return false;
+      }
+
+      axios.defaults.headers.common["Authorization"] = `Bearer ${authToken}`;
+
+      // Check role-based access (Admin or Manager can access)
+      try {
+        const user = JSON.parse(userStr);
+        const allowedRoles = ['admin', 'manager'];
+        
+        if (!user.role || !allowedRoles.includes(user.role.toLowerCase())) {
+          Swal.fire({
+            icon: "error",
+            title: "คุณไม่มีสิทธิ์เข้าถึงหน้าจัดการผู้ใช้",
+            text: "สำหรับ Admin และ Manager เท่านั้น",
+            confirmButtonText: "กลับไปหน้า Dashboard",
+          }).then(() => {
+            window.location.href = "/index.html";
+          });
+          return false;
+        }
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+        return false;
+      }
+
+      return true;
+    }
+
+    function normalize(str) {
+      return String(str || "").trim().toLowerCase();
+    }
+
+    function resolveRoleIdFromUser(user) {
+      if (user && user.role_id != null && user.role_id !== "") return String(user.role_id);
+      const userRoleKey = normalize(user?.role || user?.role_code || user?.role_key || user?.role_name);
+      if (!userRoleKey) return "";
+      const matched = allRoles.find((r) => {
+        const rid = normalize(r?.id);
+        const name = normalize(r?.name);
+        const key_code = normalize(r?.key_code);
+        const slug = normalize(r?.slug);
+        const display = normalize(r?.display_name);
+        return (userRoleKey === rid || userRoleKey === name || userRoleKey === key_code || userRoleKey === slug || userRoleKey === display);
+      });
+      return matched ? String(matched.id) : "";
+    }
+
+    function resolveRoleDisplay(user) {
+      const rid = user?.role_id;
+      const roleById = allRoles.find((r) => String(r.id) === String(rid));
+      if (roleById) return roleById.display_name || roleById.name || "-";
+      return user?.role || "-";
+    }
+
+    async function init() {
+      if (!checkAuth()) return;
+      await loadRoles();
+      await loadUsers();
+      updateStats();
+    }
+
+    async function loadRoles() {
+      try {
+        const response = await axios.get("/api/roles");
+        if (response.data.success) {
+          allRoles = response.data.data || response.data.roles || [];
+          populateRoleFilters();
+        }
+      } catch (error) {
+        console.error("Error loading roles:", error);
+        swalError("เกิดข้อผิดพลาดในการโหลดข้อมูลบทบาท", error.message || "กรุณาลองใหม่อีกครั้ง");
+      }
+    }
+
+    function populateRoleFilters() {
+      const roleFilter = document.getElementById("roleFilter");
+      const userRoleSelect = document.getElementById("userRoleId");
+
+      roleFilter.innerHTML =
+        '<option value="">ทุกบทบาท</option>' +
+        allRoles.map((role) => `<option value="${role.id}">${role.display_name}</option>`).join("");
+
+      userRoleSelect.innerHTML =
+        '<option value="">เลือกบทบาท</option>' +
+        allRoles.map((role) => `<option value="${role.id}">${role.display_name} ${role.is_system ? "(ระบบ)" : ""}</option>`).join("");
+    }
+
+    async function loadUsers() {
+      try {
+        const response = await axios.get("/api/users");
+        if (response.data.success) {
+          const rawUsers = response.data.data || response.data.users || [];
+          allUsers = rawUsers.map((u) => {
+            const role_id = u.role_id ?? resolveRoleIdFromUser(u);
+            return { ...u, role_id };
+          });
+          filteredUsers = [...allUsers];
+          displayUsers();
+          updateStats();
+        }
+      } catch (error) {
+        console.error("Error loading users:", error);
+        swalError("เกิดข้อผิดพลาดในการโหลดข้อมูลผู้ใช้", error.message || "กรุณาลองใหม่อีกครั้ง");
+      }
+    }
+
+    function filterUsers() {
+      const searchText = document.getElementById("searchInput").value.toLowerCase();
+      const roleFilter = document.getElementById("roleFilter").value;
+      const statusFilter = document.getElementById("statusFilter").value;
+
+      filteredUsers = allUsers.filter((user) => {
+        const matchSearch = !searchText || user.full_name?.toLowerCase().includes(searchText) || user.email?.toLowerCase().includes(searchText);
+        const matchRole = !roleFilter || String(user.role_id) === String(roleFilter);
+        const matchStatus = !statusFilter || user.is_active === statusFilter;
+        return matchSearch && matchRole && matchStatus;
+      });
+      displayUsers();
+    }
+
+    function displayUsers() {
+      const tbody = document.getElementById("usersTable");
+      const cardsWrap = document.getElementById("usersCardsWrap");
+
+      if (filteredUsers.length === 0) {
+        const emptyState = `
+          <tr><td colspan="7" class="px-6 py-20 text-center text-slate-400">
+            <div class="flex flex-col items-center">
+              <i class="fas fa-user-friends text-5xl mb-4 text-slate-200"></i>
+              <p class="font-bold text-lg">ไม่พบข้อมูลผู้ใช้</p>
+              <p class="text-sm">ลองปรับการค้นหาหรือตัวกรองใหม่อีกครั้ง</p>
+            </div>
+          </td></tr>`;
+        if (tbody) tbody.innerHTML = emptyState;
+        if (cardsWrap) cardsWrap.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 shadow-sm border border-slate-100">ไม่พบข้อมูลผู้ใช้</div>`;
+        return;
+      }
+
+      if (tbody) {
+        tbody.innerHTML = filteredUsers.map((user, idx) => {
+          const roleText = resolveRoleDisplay(user);
+          const statusVal = user.is_active || "inactive";
+          const statusStyles = statusVal === "active"
+            ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+            : "bg-rose-50 text-rose-700 border-rose-100";
+          const dotColor = statusVal === "active" ? "bg-emerald-500" : "bg-rose-500";
+
+          return `
+            <tr class="hover:bg-slate-50/50 transition-colors group">
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-purple-50 text-purple-700 border border-purple-100 font-extrabold text-sm">
+                  ${idx + 1}
+                </div>
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div>
+                  <div class="text-sm font-bold text-slate-800">${user.full_name || "-"}</div>
+                  <div class="text-xs text-slate-400 font-medium">ID: #${user.id}</div>
+                </div>
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="text-sm text-slate-600 font-medium">${user.email || "-"}</div>
+                <div class="text-[10px] font-mono text-slate-400 uppercase tracking-tighter">PW: ${user.password || "••••••••"}</div>
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap text-sm">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg font-bold bg-blue-50 text-blue-600 border border-blue-100 text-[11px]">
+                  <i class="fas fa-shield-alt mr-1.5 opacity-60"></i>${roleText}
+                </span>
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${statusStyles}">
+                  <span class="h-1.5 w-1.5 rounded-full ${dotColor} mr-2"></span>
+                  ${statusVal === "active" ? "ใช้งานอยู่" : "ระงับ"}
+                </span>
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                ${user.created_at ? new Date(user.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "-"}
+              </td>
+
+              <td class="px-6 py-4 whitespace-nowrap text-right">
+                <div class="action-wrap">
+                  <div class="action-tip">จัดการผู้ใช้</div>
+                  <div class="action-group justify-end">
+                    <button onclick="editUser(${user.id})" class="action-btn action-edit" title="แก้ไข">
+                      <i class="fas fa-pen"></i>
+                    </button>
+
+                    ${user.id !== 1 ? `
+                      <button onclick="deleteUser(${user.id})" class="action-btn action-delete" title="ลบ">
+                        <i class="fas fa-trash"></i>
+                      </button>
+                    ` : `
+                      <span class="action-btn action-lock" title="ไม่สามารถลบผู้ดูแลระบบหลักได้">
+                        <i class="fas fa-lock"></i>
+                      </span>
+                    `}
+                  </div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      if (cardsWrap) {
+        cardsWrap.innerHTML = filteredUsers.map((user, idx) => {
+          const roleText = resolveRoleDisplay(user);
+          const statusVal = user.is_active || "inactive";
+          const statusStyles = statusVal === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700";
+
+          return `
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center h-7 min-w-[28px] px-2 rounded-lg bg-purple-50 text-purple-700 border border-purple-100 font-extrabold text-xs">
+                      ${idx + 1}
+                    </span>
+                    <h4 class="font-bold text-slate-800 leading-tight">${user.full_name || "-"}</h4>
+                  </div>
+                  <p class="text-xs text-slate-400 font-medium mt-1">#${user.id} • ${user.email}</p>
+                </div>
+                <span class="px-3 py-1 text-[11px] font-bold rounded-full border ${statusStyles}">
+                  ${statusVal === "active" ? "ใช้งานอยู่" : "ระงับ"}
+                </span>
+              </div>
+
+              <div class="mt-5 grid grid-cols-2 gap-3 pt-4 border-t border-slate-50">
+                <div class="bg-slate-50 p-2.5 rounded-xl">
+                  <p class="text-[10px] uppercase font-bold text-slate-400">บทบาท</p>
+                  <p class="text-sm font-bold text-slate-700">${roleText}</p>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl">
+                  <p class="text-[10px] uppercase font-bold text-slate-400">รหัสผ่าน</p>
+                  <p class="text-sm font-mono font-bold text-slate-700 truncate">${user.password || "••••••••"}</p>
+                </div>
+              </div>
+
+              <div class="mt-4 flex gap-2">
+                <button onclick="editUser(${user.id})" class="flex-1 py-2.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 font-bold rounded-xl transition-all flex items-center justify-center gap-2 border border-indigo-100">
+                  <i class="fas fa-pen text-xs"></i> แก้ไข
+                </button>
+                ${user.id !== 1 ? `
+                  <button onclick="deleteUser(${user.id})" class="flex-1 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 border border-rose-100">
+                    <i class="fas fa-trash text-xs"></i> ลบ
+                  </button>
+                ` : `
+                  <button disabled class="flex-1 py-2.5 bg-slate-100 text-slate-400 font-bold rounded-xl border border-slate-200 cursor-not-allowed flex items-center justify-center gap-2">
+                    <i class="fas fa-lock text-xs"></i> ล็อก
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function updateStats() {
+      document.getElementById("totalUsers").textContent = allUsers.length;
+      document.getElementById("activeUsers").textContent = allUsers.filter((u) => u.is_active === "active").length;
+      document.getElementById("inactiveUsers").textContent = allUsers.filter((u) => u.is_active === "inactive").length;
+      document.getElementById("totalRoles").textContent = allRoles.length;
+    }
+
+    function openCreateUserModal() {
+      currentEditingUserId = null;
+      document.getElementById("userModalTitle").innerHTML = '<i class="fas fa-plus-circle mr-3 text-purple-600"></i>สร้างผู้ใช้ใหม่';
+      document.getElementById("userForm").reset();
+      document.getElementById("userId").value = "";
+      document.getElementById("passwordField").classList.remove("hidden");
+      document.getElementById("userPassword").required = true;
+      document.getElementById("userStatus").value = "active";
+      document.getElementById("userRoleId").value = "";
+      document.getElementById("userModal").classList.remove("hidden");
+    }
+
+    function editUser(userId) {
+      const user = allUsers.find((u) => u.id === userId);
+      if (!user) return;
+      currentEditingUserId = userId;
+      document.getElementById("userModalTitle").innerHTML = '<i class="fas fa-user-edit mr-3 text-purple-600"></i>แก้ไขข้อมูลผู้ใช้';
+      document.getElementById("userId").value = user.id;
+      document.getElementById("userFullName").value = user.full_name || "";
+      document.getElementById("userEmail").value = user.email || "";
+      document.getElementById("userRoleId").value = resolveRoleIdFromUser(user) || "";
+      document.getElementById("userStatus").value = user.is_active || "active";
+      document.getElementById("passwordField").classList.add("hidden");
+      document.getElementById("userPassword").required = false;
+      document.getElementById("userModal").classList.remove("hidden");
+    }
+
+    function closeUserModal() {
+      document.getElementById("userModal").classList.add("hidden");
+      currentEditingUserId = null;
+    }
+
+    async function deleteUser(userId) {
+      const user = allUsers.find((u) => u.id === userId);
+      if (!user) return;
+      if (userId === 1) {
+        swalToast("warning", "ไม่สามารถลบผู้ดูแลระบบหลักได้");
+        return;
+      }
+      const res = await swalConfirm({
+        title: "ยืนยันการลบผู้ใช้?",
+        text: `คุณต้องการลบข้อมูลของ "${user.full_name}" หรือไม่? การกระทำนี้ไม่สามารถกู้คืนได้`,
+        confirmText: "ลบผู้ใช้",
+        cancelText: "ยกเลิก"
+      });
+      if (!res.isConfirmed) return;
+      try {
+        swalLoading("กำลังลบข้อมูล...");
+        const response = await axios.delete(`/api/users/${userId}`);
+        Swal.close();
+        if (response.data.success) {
+          await swalSuccess("ลบผู้ใช้เรียบร้อย", response.data.message || "");
+          await loadUsers();
+        } else {
+          swalError("ลบไม่สำเร็จ", response.data.message || "เกิดข้อผิดพลาด");
+        }
+      } catch (error) {
+        Swal.close();
+        swalError("ลบไม่สำเร็จ", error.response?.data?.message || "เกิดข้อผิดพลาดในการลบผู้ใช้");
+      }
+    }
+
+    document.getElementById("userForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const full_name = document.getElementById("userFullName").value.trim();
+      const email = document.getElementById("userEmail").value.trim();
+      const password = document.getElementById("userPassword").value;
+      const role_id_raw = document.getElementById("userRoleId").value;
+      const role_id = role_id_raw ? parseInt(role_id_raw, 10) : NaN;
+      const is_active = document.getElementById("userStatus").value;
+
+      if (!full_name || !email || !role_id_raw || Number.isNaN(role_id)) {
+        swalToast("warning", "กรุณากรอกข้อมูลให้ครบถ้วน");
+        return;
+      }
+      const data = { full_name, email, role_id, is_active };
+      try {
+        swalLoading(currentEditingUserId ? "กำลังบันทึกข้อมูล..." : "กำลังสร้างบัญชีผู้ใช้...");
+        let response;
+        if (currentEditingUserId) {
+          response = await axios.put(`/api/users/${currentEditingUserId}`, data);
+        } else {
+          if (!password || password.length < 8) {
+            Swal.close();
+            swalToast("warning", "รหัสผ่านต้องอย่างน้อย 8 ตัวอักษร");
+            return;
+          }
+          data.password = password;
+          response = await axios.post("/api/users", data);
+        }
+        Swal.close();
+        if (response.data.success) {
+          await swalSuccess("บันทึกสำเร็จ", response.data.message || "ระบบจัดการข้อมูลผู้ใช้เรียบร้อยแล้ว");
+          closeUserModal();
+          await loadUsers();
+        } else {
+          swalError("ไม่สำเร็จ", response.data.message || "เกิดข้อผิดพลาด");
+        }
+      } catch (error) {
+        Swal.close();
+        swalError("เกิดข้อผิดพลาด", error.response?.data?.message || error.message);
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      if (typeof initResponsiveNav === "function") initResponsiveNav();
+      init();
+    });
+  </script>
+</body>
+</html>

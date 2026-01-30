@@ -1,0 +1,1037 @@
+<!-- requisition_form.html (FULL) — No Ticket spare_parts sync, edit loads requisition items correctly -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สร้าง/แก้ไขใบเบิกอะไหล่ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{ --brand-teal:#14B8A6; --brand-purple:#7c3aed; }
+    .swal2-popup { font-family: 'Sarabun', sans-serif; }
+    .fc-input{
+      width:100%;
+      border:1px solid rgb(229 231 235);
+      border-radius: .75rem;
+      padding: .625rem .875rem;
+      font-size: .95rem;
+      outline: none;
+      transition: box-shadow .15s ease, border-color .15s ease, background .15s ease;
+      background: #fff;
+    }
+    .fc-input:focus{
+      border-color: rgba(124,58,237,.65);
+      box-shadow: 0 0 0 4px rgba(124,58,237,.15);
+    }
+    .fc-label{
+      display:block;
+      font-size:.875rem;
+      font-weight:600;
+      color:#374151;
+      margin-bottom:.5rem;
+    }
+    body{
+      background:
+        radial-gradient(1200px 600px at 15% -10%, rgba(20,184,166,.16), transparent 60%),
+        radial-gradient(900px 500px at 95% 0%, rgba(124,58,237,.14), transparent 55%),
+        #f3f4f6;
+    }
+    .has-actionbar-space{ padding-bottom: 104px; }
+    @media (min-width: 768px){
+      .has-actionbar-space{ padding-bottom: 0; }
+    }
+    .sp-toolbar{
+      position: sticky;
+      top: 64px;
+      z-index: 20;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgb(229 231 235);
+      border-radius: 1rem;
+      padding: .75rem;
+    }
+    .sp-item-collapsed .sp-body{ display:none; }
+    .sp-head{ cursor:pointer; user-select:none; }
+    .sp-summary{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap:.5rem;
+      align-items:center;
+    }
+    .sp-summary-main{ min-width:0; }
+    .sp-summary-title{
+      font-weight:800;
+      font-size:.95rem;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .sp-summary-sub{
+      font-size:.75rem;
+      color:#6b7280;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      margin-top:.125rem;
+    }
+  </style>
+</head>
+
+<body class="text-gray-800">
+  <div id="nav-placeholder"></div>
+
+  <header class="sticky top-0 z-30 backdrop-blur bg-white/80 border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-sm">
+            <i class="fas fa-clipboard-list"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-extrabold truncate">
+              <span id="page-title">สร้างใบเบิกอะไหล่ใหม่</span>
+            </h1>
+            <p class="text-xs sm:text-sm text-gray-500 truncate">กรอกข้อมูลเพื่อสร้าง/แก้ไขใบเบิกอะไหล่</p>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="window.location.href='/requisitions.html'"
+        class="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-900 text-white hover:bg-gray-800 transition shadow-sm">
+        <i class="fas fa-arrow-left"></i>
+        <span class="hidden sm:inline">กลับ</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 has-actionbar-space">
+    <div class="mb-4">
+      <div class="bg-gradient-to-r from-purple-600 to-emerald-600 rounded-2xl p-4 sm:p-5 text-white shadow-sm border border-white/10">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2">
+              <i class="fas fa-shield-alt"></i>
+              สถานะการเลือก Ticket
+            </h3>
+            <p class="mt-1 text-sm text-white/90" id="right-status">ยังไม่ได้เลือก Ticket</p>
+          </div>
+          <span class="shrink-0 text-[11px] sm:text-xs px-3 py-1 rounded-full bg-white/15 border border-white/20">
+            Required fields *
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <section class="space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-gray-100">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+                <i class="fas fa-info-circle text-blue-600"></i>
+                ข้อมูลพื้นฐาน
+              </h2>
+              <p class="text-sm text-gray-500 mt-1">เลือก Ticket และกำหนดวันที่เบิก</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="requisition-form" class="p-5 sm:p-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="fc-label">
+                เลขที่ Ticket <span class="text-red-500">*</span>
+              </label>
+
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                <select id="ticket_id" required class="fc-input">
+                  <option value="">-- เลือก Ticket --</option>
+                </select>
+
+                <button type="button" id="btn-select-ticket"
+                  class="hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled>
+                  <i class="fas fa-check"></i> เลือก
+                </button>
+              </div>
+
+              <div class="mt-2 space-y-1">
+                <p class="text-xs text-gray-500" id="ticket-hint"></p>
+                <p class="text-xs text-gray-500" id="spareparts-hint"></p>
+              </div>
+            </div>
+
+            <div>
+              <label class="fc-label">
+                วันที่เบิก <span class="text-red-500">*</span>
+              </label>
+              <input type="date" id="requisition_date" required class="fc-input" />
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="fc-label">หมายเหตุ</label>
+              <textarea id="notes" rows="3" placeholder="ระบุรายละเอียดเพิ่มเติม..." class="fc-input"></textarea>
+            </div>
+          </div>
+
+          <div class="my-6 border-t border-gray-100"></div>
+
+          <div class="sp-toolbar">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+                  <i class="fas fa-list text-emerald-600"></i>
+                  รายการอะไหล่
+                  <span class="text-xs font-semibold text-gray-500" id="items-count"></span>
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">คลิกที่หัวรายการเพื่อพับ/ขยาย</p>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap justify-end">
+                <button type="button" onclick="toggleAllItems(true)"
+                  class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 transition">
+                  <i class="fas fa-compress-alt"></i> พับทั้งหมด
+                </button>
+
+                <button type="button" onclick="toggleAllItems(false)"
+                  class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 transition">
+                  <i class="fas fa-expand-alt"></i> ขยายทั้งหมด
+                </button>
+
+                <button type="button" onclick="scrollToTopSmooth()"
+                  class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white transition">
+                  <i class="fas fa-arrow-up"></i>
+                </button>
+
+                <button type="button" onclick="addItem()"
+                  class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm">
+                  <i class="fas fa-plus"></i>
+                  เพิ่มรายการ
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 space-y-3" id="items-container"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div class="fixed bottom-0 left-0 right-0 z-40 md:hidden">
+    <div class="max-w-5xl mx-auto px-4 pb-4">
+      <div class="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl shadow-lg p-3">
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="window.location.href='/requisitions.html'"
+            class="inline-flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 transition">
+            <i class="fas fa-times"></i>
+          </button>
+
+          <button type="button" onclick="saveDraft()"
+            class="inline-flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition">
+            <i class="fas fa-save"></i>
+          </button>
+
+          <button type="button" onclick="submitRequisition()"
+            class="inline-flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition">
+            <i class="fas fa-paper-plane"></i>
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-2 text-[11px] text-gray-500">
+          <div class="text-center">ยกเลิก</div>
+          <div class="text-center">ร่าง</div>
+          <div class="text-center">ส่ง</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hidden md:block">
+    <div class="max-w-5xl mx-auto px-4 pb-10">
+      <div class="flex justify-end gap-3">
+        <button type="button" onclick="window.location.href='/requisitions.html'"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gray-900 text-white hover:bg-gray-800 transition shadow-sm">
+          <i class="fas fa-times"></i> ยกเลิก
+        </button>
+        <button type="button" onclick="saveDraft()"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm">
+          <i class="fas fa-save"></i> บันทึกฉบับร่าง
+        </button>
+        <button type="button" onclick="submitRequisition()"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition shadow-sm">
+          <i class="fas fa-paper-plane"></i> ส่งใบเบิก
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let requisitionId = null;
+    let selectedTicketId = null;
+
+    let ticketLocked = false;
+    let itemCounter = 0;
+
+    function swalToast(icon, title) {
+      return Swal.fire({ toast:true, position:'top-end', icon, title, showConfirmButton:false, timer:2200, timerProgressBar:true });
+    }
+    function swalLoading(title = 'กำลังทำรายการ...') {
+      Swal.fire({ title, allowOutsideClick:false, allowEscapeKey:false, didOpen: () => Swal.showLoading() });
+    }
+    function swalError(title = 'เกิดข้อผิดพลาด', text = '') { return Swal.fire({ icon:'error', title, text }); }
+    function swalInfo(title, text = '') { return Swal.fire({ icon:'info', title, text }); }
+    function swalSuccess(title, text = '') { return Swal.fire({ icon:'success', title, text }); }
+
+    function setRightStatus(text) {
+      const el = document.getElementById('right-status');
+      if (el) el.textContent = text;
+    }
+
+    function updateItemsCount() {
+      const el = document.getElementById('items-count');
+      const container = document.getElementById('items-container');
+      if (!el || !container) return;
+      el.textContent = `(${container.children.length} รายการ)`;
+    }
+
+    function scrollToTopSmooth() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleItem(uiIndex) {
+      const item = document.getElementById(`item-${uiIndex}`);
+      if (!item) return;
+      const chev = document.getElementById(`chev-${uiIndex}`);
+      const collapsed = item.classList.contains('sp-item-collapsed');
+      if (collapsed) {
+        item.classList.remove('sp-item-collapsed');
+        if (chev) chev.className = 'fas fa-chevron-up';
+      } else {
+        item.classList.add('sp-item-collapsed');
+        if (chev) chev.className = 'fas fa-chevron-down';
+      }
+      updateItemSummary(uiIndex);
+    }
+
+    function toggleAllItems(collapse = true) {
+      const container = document.getElementById('items-container');
+      if (!container) return;
+      Array.from(container.children).forEach(div => {
+        const id = div?.id?.replace('item-', '');
+        if (!id) return;
+        const chev = document.getElementById(`chev-${id}`);
+        if (collapse) {
+          div.classList.add('sp-item-collapsed');
+          if (chev) chev.className = 'fas fa-chevron-down';
+        } else {
+          div.classList.remove('sp-item-collapsed');
+          if (chev) chev.className = 'fas fa-chevron-up';
+        }
+        updateItemSummary(Number(id));
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+    }
+
+    function updateItemSummary(uiIndex) {
+      const item = document.getElementById(`item-${uiIndex}`);
+      if (!item) return;
+
+      const code = item.querySelector('input[name="part_code[]"]')?.value?.trim() || '';
+      const name = item.querySelector('input[name="part_name[]"]')?.value?.trim() || '';
+      const qty = item.querySelector('input[name="quantity[]"]')?.value || '1';
+      const unit = item.querySelector('input[name="unit[]"]')?.value?.trim() || 'ชิ้น';
+
+      const titleEl = document.getElementById(`summary-title-${uiIndex}`);
+      const subEl = document.getElementById(`summary-sub-${uiIndex}`);
+
+      if (titleEl) titleEl.textContent = code ? `${code} — ${name || 'ชื่ออะไหล่'}` : (name || 'รายการอะไหล่');
+      if (subEl) {
+        subEl.innerHTML = `จำนวน: <span>${qty || 1}</span> ${escapeHtml(unit)}
+          <span class="mx-2 text-gray-300">•</span>
+          คลิกเพื่อ ${item.classList.contains('sp-item-collapsed') ? 'ขยายรายละเอียด' : 'พับรายการ'}`;
+      }
+    }
+
+    async function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user?.email) {
+        await Swal.fire({
+          icon: 'warning',
+          title: 'กรุณาเข้าสู่ระบบก่อน',
+          confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+          confirmButtonColor: '#7c3aed'
+        });
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      currentUser = user;
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    function statusLabel(ticket) { return (ticket.status_name_th || ticket.status_th || ticket.status_display || ticket.status || '-'); }
+    function customerLabel(ticket) { return (ticket.customer_name || ticket.reporter_name || ticket.contact_name || '-'); }
+    function ticketNoLabel(ticket) { return (ticket.ticket_number || ticket.number || ticket.code || '-'); }
+    function getTicketDisplay(ticket) { return `${ticketNoLabel(ticket)} - ${customerLabel(ticket)} (${statusLabel(ticket)})`; }
+
+    async function getRequisitionStatus(id) {
+      try {
+        const res = await axios.get(`${API_URL}/requisitions/${id}`);
+        return res?.data?.data?.status || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setSelectButtonState(mode) {
+      const btn = document.getElementById('btn-select-ticket');
+      const select = document.getElementById('ticket_id');
+      const hasTicket = !!select.value;
+
+      if (mode === 'init') {
+        btn.classList.add('hidden');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-check"></i> เลือก';
+        setRightStatus('ยังไม่ได้เลือก Ticket');
+        return;
+      }
+
+      if (mode === 'ready') {
+        btn.classList.remove('hidden');
+        btn.disabled = !hasTicket;
+        btn.innerHTML = '<i class="fas fa-check"></i> เลือก';
+        setRightStatus(hasTicket ? 'พร้อมเลือก Ticket (กดปุ่ม “เลือก”)': 'ยังไม่ได้เลือก Ticket');
+        return;
+      }
+
+      if (mode === 'locked') {
+        btn.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-unlock"></i> ปลดล็อก';
+        setRightStatus('เลือก Ticket แล้ว (กด “ปลดล็อก” เพื่อเลือกใหม่)');
+        return;
+      }
+    }
+
+    function unlockTicketSelection() {
+      ticketLocked = false;
+
+      const select = document.getElementById('ticket_id');
+      select.disabled = false;
+
+      requisitionId = null;
+      selectedTicketId = null;
+
+      const th = document.getElementById('ticket-hint');
+      const sh = document.getElementById('spareparts-hint');
+      if (th) th.textContent = 'ปลดล็อกแล้ว: เลือก Ticket ใหม่ได้';
+      if (sh) sh.textContent = 'เลือก Ticket ใหม่ แล้วกดปุ่ม “เลือก” อีกครั้ง';
+
+      clearItems();
+      ensureAtLeastOneItem();
+      setSelectButtonState('ready');
+
+      document.getElementById('page-title').textContent = 'สร้างใบเบิกอะไหล่ใหม่';
+      setRightStatus('ปลดล็อกแล้ว: เลือก Ticket ใหม่ได้');
+    }
+
+    async function loadTickets() {
+      const select = document.getElementById('ticket_id');
+      const hint = document.getElementById('ticket-hint');
+
+      try {
+        const response = await axios.get(`${API_URL}/tickets`);
+        const body = response?.data || {};
+        const tickets = body.tickets || body.data?.tickets || body.data || [];
+
+        select.innerHTML = '<option value="">-- เลือก Ticket --</option>';
+
+        if (!Array.isArray(tickets) || tickets.length === 0) {
+          hint.textContent = 'ไม่พบรายการ Ticket จากระบบ';
+          return;
+        }
+
+        hint.textContent = `พบ Ticket ทั้งหมด ${tickets.length} รายการ`;
+
+        tickets.forEach(ticket => {
+          const option = document.createElement('option');
+          option.value = ticket.id;
+          option.textContent = getTicketDisplay(ticket);
+          select.appendChild(option);
+        });
+
+      } catch (error) {
+        console.error('Error loading tickets:', error);
+        hint.textContent = 'โหลด Ticket ไม่สำเร็จ (ตรวจสอบ API /api/tickets)';
+        swalError('โหลด Ticket ไม่สำเร็จ', 'ตรวจสอบ API /api/tickets หรือสิทธิ์การเข้าถึง');
+      }
+    }
+
+    function addItem() { addItemWithData({}); }
+
+    async function removeItem(uiIndex) {
+      const result = await Swal.fire({
+        icon: 'warning',
+        title: 'ลบรายการนี้?',
+        text: 'รายการอะไหล่นี้จะถูกลบออกจากฟอร์ม',
+        showCancelButton: true,
+        confirmButtonText: 'ลบ',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#ef4444'
+      });
+      if (!result.isConfirmed) return;
+
+      const item = document.getElementById(`item-${uiIndex}`);
+      if (item) item.remove();
+      updateItemsCount();
+      swalToast('success', 'ลบรายการแล้ว');
+    }
+
+    function addItemWithData(it = {}) {
+      itemCounter++;
+      const container = document.getElementById('items-container');
+
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden sp-item sp-item-collapsed';
+      itemDiv.id = `item-${itemCounter}`;
+
+      const sparePartId = it.id ?? it.spare_part_id ?? it.part_id ?? '';
+      const partCode = (it.part_code || it.spare_part_code || it.code || it.sku || '');
+      const partName = (it.part_name || it.spare_part_name || it.name || '');
+      const qtyVal = Number(it.quantity ?? it.qty ?? it.quantity_requested ?? 1);
+      const unitVal = (it.unit || it.uom || 'ชิ้น');
+
+      itemDiv.innerHTML = `
+        <div class="p-4 sm:p-5 bg-gray-50 border-b border-gray-100 flex items-center justify-between gap-3 sp-head"
+             onclick="toggleItem(${itemCounter})">
+          <div class="min-w-0 sp-summary w-full">
+            <div class="sp-summary-main">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="inline-flex items-center justify-center h-7 w-7 rounded-xl bg-purple-600 text-white text-xs font-bold">
+                  ${itemCounter}
+                </span>
+                <div class="sp-summary-title" id="summary-title-${itemCounter}">
+                  ${escapeHtml(partCode ? `${partCode} — ${partName || 'ชื่ออะไหล่'}` : (partName || 'รายการอะไหล่'))}
+                </div>
+              </div>
+              <div class="sp-summary-sub" id="summary-sub-${itemCounter}">
+                จำนวน: <span>${Number.isFinite(qtyVal) ? qtyVal : 1}</span> ${escapeHtml(unitVal)}
+                <span class="mx-2 text-gray-300">•</span>
+                คลิกเพื่อขยายรายละเอียด
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 justify-end">
+              <button type="button" onclick="event.stopPropagation(); removeItem(${itemCounter})"
+                class="inline-flex items-center justify-center h-10 w-10 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition">
+                <i class="fas fa-trash"></i>
+              </button>
+
+              <button type="button" class="inline-flex items-center justify-center h-10 w-10 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 transition"
+                onclick="event.stopPropagation(); toggleItem(${itemCounter})">
+                <i class="fas fa-chevron-down" id="chev-${itemCounter}"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 sp-body">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <input type="hidden" name="spare_part_id[]" value="${escapeHtml(sparePartId)}">
+
+            <div class="lg:col-span-3">
+              <label class="fc-label">รหัสอะไหล่ <span class="text-red-500">*</span></label>
+              <input type="text" name="part_code[]" required placeholder="HEPA-001"
+                value="${escapeHtml(partCode)}"
+                class="fc-input"
+                oninput="updateItemSummary(${itemCounter})">
+            </div>
+
+            <div class="lg:col-span-3">
+              <label class="fc-label">Part No. (ถ้ามี)</label>
+              <input type="text" name="part_number[]" placeholder="TEST2"
+                value="${escapeHtml(it.part_number || it.part_no || '')}"
+                class="fc-input">
+            </div>
+
+            <div class="lg:col-span-4">
+              <label class="fc-label">ชื่ออะไหล่ <span class="text-red-500">*</span></label>
+              <input type="text" name="part_name[]" required placeholder="ไส้กรอง HEPA"
+                value="${escapeHtml(partName)}"
+                class="fc-input"
+                oninput="updateItemSummary(${itemCounter})">
+            </div>
+
+            <div class="lg:col-span-1">
+              <label class="fc-label">จำนวน <span class="text-red-500">*</span></label>
+              <input type="number" name="quantity[]" required min="1"
+                value="${Number.isFinite(qtyVal) ? qtyVal : 1}"
+                class="fc-input"
+                oninput="updateItemSummary(${itemCounter})">
+            </div>
+
+            <div class="lg:col-span-1">
+              <label class="fc-label">หน่วย <span class="text-red-500">*</span></label>
+              <input type="text" name="unit[]" required
+                value="${escapeHtml(unitVal)}"
+                class="fc-input"
+                oninput="updateItemSummary(${itemCounter})">
+            </div>
+
+            <div class="lg:col-span-12">
+              <label class="fc-label">หมายเหตุ</label>
+              <input type="text" name="item_notes[]" placeholder="ระบุรายละเอียดเพิ่มเติม..."
+                value="${escapeHtml(it.item_notes || it.notes || '')}"
+                class="fc-input">
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.appendChild(itemDiv);
+      updateItemsCount();
+    }
+
+    function ensureAtLeastOneItem() {
+      const container = document.getElementById('items-container');
+      if (container.children.length === 0) addItem();
+      updateItemsCount();
+    }
+
+    function clearItems() {
+      const container = document.getElementById('items-container');
+      container.innerHTML = '';
+      itemCounter = 0;
+      updateItemsCount();
+    }
+
+    function collectFormData() {
+      const form = document.getElementById('requisition-form');
+      const formData = new FormData(form);
+
+      if (!selectedTicketId) {
+        swalInfo('ยังไม่ได้เลือก Ticket', 'กรุณาเลือก Ticket แล้วกดปุ่ม “เลือก” ก่อน');
+        return null;
+      }
+
+      const requisitionDate = document.getElementById('requisition_date').value;
+      const notes = document.getElementById('notes').value;
+
+      if (!requisitionDate) {
+        swalInfo('ข้อมูลไม่ครบ', 'กรุณาระบุวันที่เบิก');
+        return null;
+      }
+
+      const ids = formData.getAll('spare_part_id[]');
+      const codes = formData.getAll('part_code[]');
+      const partNos = formData.getAll('part_number[]');
+      const names = formData.getAll('part_name[]');
+      const quantities = formData.getAll('quantity[]');
+      const units = formData.getAll('unit[]');
+      const itemNotes = formData.getAll('item_notes[]');
+
+      if (codes.length === 0) {
+        swalInfo('ยังไม่มีรายการ', 'กรุณาเพิ่มรายการอะไหล่อย่างน้อย 1 รายการ');
+        return null;
+      }
+
+      const items = [];
+      const seenCodes = new Map(); // Track duplicate part codes
+      
+      for (let i = 0; i < codes.length; i++) {
+        if (!codes[i] || !names[i] || !quantities[i] || !units[i]) {
+          swalInfo('ข้อมูลรายการไม่ครบ', 'กรุณากรอกข้อมูลรายการอะไหล่ให้ครบถ้วน');
+          return null;
+        }
+
+        const qty = parseInt(quantities[i], 10);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          swalInfo('จำนวนไม่ถูกต้อง', 'จำนวนต้องมากกว่า 0');
+          return null;
+        }
+
+        // Check for duplicate part_code
+        const partCode = String(codes[i]).trim().toLowerCase();
+        if (seenCodes.has(partCode)) {
+          const firstIndex = seenCodes.get(partCode);
+          swalError(
+            'รหัสอะไหล่ซ้ำ',
+            `รหัสอะไหล่ "${codes[i]}" ซ้ำกันในรายการที่ ${firstIndex + 1} และ ${i + 1}<br>กรุณาลบรายการซ้ำออก หรือเปลี่ยนรหัสอะไหล่`
+          );
+          return null;
+        }
+        seenCodes.set(partCode, i);
+
+        const idNum = ids[i] ? Number(ids[i]) : null;
+
+        items.push({
+          id: Number.isFinite(idNum) ? idNum : null,
+          part_code: String(codes[i]).trim(),
+          part_number: partNos[i] ? String(partNos[i]).trim() : null,
+          part_name: String(names[i]).trim(),
+          quantity: qty,
+          unit: String(units[i]).trim(),
+          item_notes: itemNotes[i] ? String(itemNotes[i]).trim() : null
+        });
+      }
+
+      return {
+        ticket_id: parseInt(selectedTicketId, 10),
+        requisition_date: requisitionDate,
+        notes: notes || null,
+        items
+      };
+    }
+
+    function toRequisitionControllerPayload(data) {
+      return {
+        ticket_id: data.ticket_id,
+        requisition_date: data.requisition_date,
+        notes: data.notes || null,
+        items: (data.items || []).map(it => ({
+          part_code: it.part_code,
+          part_number: it.part_number || null,
+          part_name: it.part_name,
+          unit: it.unit,
+          quantity: it.quantity,
+          item_notes: it.item_notes || null
+        }))
+      };
+    }
+
+    async function upsertRequisition(formData) {
+      const payload = toRequisitionControllerPayload(formData);
+
+      if (requisitionId) {
+        const st = await getRequisitionStatus(requisitionId);
+        if (st && st !== 'draft') requisitionId = null;
+      }
+
+      if (requisitionId) return axios.put(`${API_URL}/requisitions/${requisitionId}`, payload);
+      return axios.post(`${API_URL}/requisitions`, payload);
+    }
+
+    /**
+     * NEW: Load spare parts from ticket
+     */
+    async function loadSparePartsFromTicket(ticketId) {
+      try {
+        swalLoading('กำลังโหลดรายการอะไหล่จาก Ticket...');
+        const res = await axios.get(`${API_URL}/tickets/${ticketId}/spare-parts`);
+        Swal.close();
+
+        const parts = res?.data?.data || [];
+        
+        clearItems();
+        
+        if (parts.length === 0) {
+          ensureAtLeastOneItem();
+          document.getElementById('spareparts-hint').textContent =
+            'Ticket นี้ยังไม่มีรายการอะไหล่ที่บันทึกไว้ กรุณาเพิ่มรายการอะไหล่';
+          document.getElementById('page-title').textContent = 'สร้างใบเบิกอะไหล่ใหม่';
+          return;
+        }
+
+        // Add spare parts from ticket
+        parts.forEach((part, index) => {
+          const item = {
+            spare_part_id: part.id || null,
+            part_code: part.part_code || '',
+            part_number: part.part_number || '',
+            part_name: part.part_name || '',
+            quantity: part.quantity || part.quantity_used || 1,
+            unit: part.unit || 'ชิ้น',
+            item_notes: part.item_notes || ''
+          };
+          
+          // Use addItemWithData to properly render each item
+          addItemWithData(item);
+        });
+
+        document.getElementById('spareparts-hint').textContent =
+          `โหลดรายการอะไหล่จาก Ticket แล้ว: ${parts.length} รายการ (คุณสามารถแก้ไขหรือเพิ่มรายการได้)`;
+        document.getElementById('page-title').textContent = 'สร้างใบเบิกอะไหล่ใหม่';
+        updateItemsCount();
+
+      } catch (error) {
+        Swal.close();
+        console.error('Error loading ticket spare parts:', error);
+        
+        clearItems();
+        ensureAtLeastOneItem();
+        document.getElementById('spareparts-hint').textContent =
+          'ไม่สามารถโหลดรายการอะไหล่จาก Ticket ได้ กรุณาเพิ่มรายการเองหรือลองใหม่อีกครั้ง';
+      }
+    }
+
+    async function loadRequisition(id) {
+      try {
+        swalLoading('กำลังโหลดใบเบิก...');
+        const res = await axios.get(`${API_URL}/requisitions/${id}`);
+        Swal.close();
+
+        const data = res?.data?.data;
+        if (!data) {
+          await swalError('ไม่พบข้อมูลใบเบิก', 'กรุณาตรวจสอบ id อีกครั้ง');
+          return;
+        }
+
+        if (data.status && data.status !== 'draft') {
+          await swalInfo('ใบนี้ไม่ใช่ฉบับร่าง', `สถานะปัจจุบัน: ${data.status}\nระบบจะไม่แก้ไขใบนี้ และจะสร้างฉบับร่างใหม่เมื่อคุณกดบันทึก/ส่ง`);
+        }
+
+        requisitionId = String(data.id || id);
+        selectedTicketId = String(data.ticket_id || '');
+
+        ticketLocked = true;
+        document.getElementById('ticket_id').value = selectedTicketId;
+        document.getElementById('ticket_id').disabled = true;
+
+        document.getElementById('requisition_date').value = (data.requisition_date || '').slice(0, 10);
+        document.getElementById('notes').value = data.notes || '';
+
+        setSelectButtonState('locked');
+        document.getElementById('page-title').textContent = 'แก้ไขใบเบิกอะไหล่';
+
+        // ✅ IMPORTANT: load items from requisition.items (not ticket spare-parts)
+        clearItems();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) {
+          ensureAtLeastOneItem();
+          document.getElementById('spareparts-hint').textContent = 'ใบเบิกนี้ยังไม่มีรายการอะไหล่';
+        } else {
+          items.forEach(it => addItemWithData(it));
+          document.getElementById('spareparts-hint').textContent = `โหลดรายการอะไหล่จากใบเบิกแล้ว: ${items.length} รายการ`;
+        }
+
+      } catch (err) {
+        console.error('Error loading requisition:', err);
+        Swal.close();
+        await swalError('โหลดใบเบิกไม่สำเร็จ', err.response?.data?.message || 'ตรวจสอบ API /api/requisitions/:id');
+      }
+    }
+
+    async function tryLoadDraftByTicketId(ticketId) {
+      try {
+        const res = await axios.get(`${API_URL}/requisitions`, { params: { ticket_id: ticketId, status: 'draft', page: 1, limit: 20 } });
+        const arr = Array.isArray(res?.data?.data) ? res.data.data : [];
+        if (!arr.length) return false;
+
+        // load the latest draft detail
+        requisitionId = String(arr[0].id);
+        const detail = await axios.get(`${API_URL}/requisitions/${requisitionId}`);
+        const data = detail?.data?.data;
+
+        if (data) {
+          document.getElementById('requisition_date').value = (data.requisition_date || '').slice(0, 10);
+          document.getElementById('notes').value = data.notes || '';
+
+          clearItems();
+          const items = Array.isArray(data.items) ? data.items : [];
+          if (!items.length) ensureAtLeastOneItem();
+          else items.forEach(it => addItemWithData(it));
+        }
+
+        document.getElementById('page-title').textContent = 'แก้ไขใบเบิกอะไหล่ (ฉบับร่าง)';
+        return true;
+      } catch (err) {
+        console.warn('tryLoadDraftByTicketId error:', err);
+        return false;
+      }
+    }
+
+    async function saveDraft() {
+      const data = collectFormData();
+      if (!data) return;
+
+      try {
+        swalLoading('กำลังบันทึกฉบับร่าง...');
+        const response = await upsertRequisition(data);
+
+        if (!response.data?.success) {
+          Swal.close();
+          await swalError('บันทึกไม่สำเร็จ', response.data?.message || 'ไม่ทราบสาเหตุ');
+          return;
+        }
+
+        const newReqId = requisitionId || response.data?.data?.requisition_id || response.data?.data?.id;
+        if (!newReqId) {
+          Swal.close();
+          await swalError('บันทึกไม่สำเร็จ', 'ไม่พบ requisition_id ในการตอบกลับ');
+          return;
+        }
+        requisitionId = String(newReqId);
+
+        Swal.close();
+        await swalSuccess('บันทึกฉบับร่างสำเร็จ!');
+        window.location.href = '/requisitions.html';
+      } catch (error) {
+        console.error('Error saving draft:', error);
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาดในการบันทึก', error.response?.data?.message || error.message);
+      }
+    }
+
+    async function submitRequisition() {
+      const data = collectFormData();
+      if (!data) return;
+
+      const confirm = await Swal.fire({
+        icon: 'question',
+        title: 'ยืนยันส่งใบเบิก?',
+        text: 'เมื่อส่งแล้วจะเข้าสู่กระบวนการอนุมัติ/จัดอะไหล่',
+        showCancelButton: true,
+        confirmButtonText: 'ส่งใบเบิก',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#7c3aed'
+      });
+      if (!confirm.isConfirmed) return;
+
+      try {
+        swalLoading('กำลังส่งใบเบิก...');
+
+        const res = await upsertRequisition(data);
+        if (!res.data?.success) {
+          Swal.close();
+          await swalError('ส่งใบเบิกไม่สำเร็จ', res.data?.message || 'ไม่ทราบสาเหตุ');
+          return;
+        }
+
+        const id = requisitionId || res.data?.data?.requisition_id || res.data?.data?.id;
+        if (!id) {
+          Swal.close();
+          await swalError('ส่งใบเบิกไม่สำเร็จ', 'ไม่พบ requisition_id ในการตอบกลับ');
+          return;
+        }
+        requisitionId = String(id);
+
+        const st = await getRequisitionStatus(id);
+        if (st && st !== 'draft') {
+          Swal.close();
+          await swalError('ส่งใบเบิกไม่สำเร็จ', `ใบเบิกนี้สถานะเป็น ${st} ไม่ใช่ draft`);
+          return;
+        }
+
+        const submitResponse = await axios.post(`${API_URL}/requisitions/${id}/submit`);
+        Swal.close();
+
+        if (submitResponse.data?.success) {
+          await swalSuccess('ส่งใบเบิกสำเร็จ!');
+          window.location.href = '/requisitions.html';
+        } else {
+          await swalError('เกิดข้อผิดพลาดในการส่งใบเบิก', submitResponse.data?.message || 'ไม่ทราบสาเหตุ');
+        }
+      } catch (error) {
+        console.error('Error submitting requisition:', error);
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาด', error.response?.data?.message || error.message);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (!await checkAuth()) return;
+
+      document.getElementById('requisition_date').valueAsDate = new Date();
+
+      const urlParams = new URLSearchParams(window.location.search);
+      requisitionId = urlParams.get('id');
+
+      await loadTickets();
+      setSelectButtonState('init');
+
+      document.getElementById('ticket_id').addEventListener('change', () => {
+        if (ticketLocked) return;
+
+        requisitionId = null;
+        selectedTicketId = null;
+
+        document.getElementById('ticket_id').disabled = false;
+        document.getElementById('spareparts-hint').textContent = 'กดปุ่ม “เลือก” เพื่อเริ่มทำใบเบิกของ Ticket นี้';
+        setSelectButtonState('ready');
+
+        clearItems();
+        ensureAtLeastOneItem();
+      });
+
+      document.getElementById('btn-select-ticket').addEventListener('click', async () => {
+        if (ticketLocked) {
+          const confirm = await Swal.fire({
+            icon: 'question',
+            title: 'ปลดล็อกเพื่อเลือก Ticket ใหม่?',
+            text: 'จะเคลียร์รายการอะไหล่ในฟอร์ม และเลือก Ticket ใหม่ได้',
+            showCancelButton: true,
+            confirmButtonText: 'ปลดล็อก',
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#ef4444'
+          });
+          if (!confirm.isConfirmed) return;
+
+          unlockTicketSelection();
+          return;
+        }
+
+        const tid = document.getElementById('ticket_id').value;
+        if (!tid) { swalInfo('ยังไม่ได้เลือก Ticket', 'กรุณาเลือก Ticket ก่อน'); return; }
+
+        ticketLocked = true;
+        selectedTicketId = tid;
+
+        document.getElementById('ticket_id').disabled = true;
+        setSelectButtonState('locked');
+
+        // ✅ load existing draft if exists
+        const foundDraft = await tryLoadDraftByTicketId(tid);
+
+        if (!foundDraft) {
+          // ✅ NEW: Load spare parts from ticket if no draft found
+          await loadSparePartsFromTicket(tid);
+        } else {
+          document.getElementById('spareparts-hint').textContent =
+            'พบฉบับร่างเดิม (draft) และโหลดรายการอะไหล่จากใบเบิกแล้ว';
+        }
+      });
+
+      if (requisitionId) {
+        await loadRequisition(requisitionId);
+      } else {
+        ensureAtLeastOneItem();
+        document.getElementById('spareparts-hint').textContent = 'เลือก Ticket จากด้านบน แล้วกดปุ่ม “เลือก”';
+      }
+
+      updateItemsCount();
+    });
+  </script>
+</body>
+</html>

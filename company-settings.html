@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ตั้งค่าข้อมูลบริษัท - Fasicare Service Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Sarabun', sans-serif;
+        }
+        :root {
+            --brand-teal: #14B8A6;
+            --brand-teal-dark: #0D9488;
+            --brand-teal-light: #5EEAD4;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <!-- <script src="/js/role-permissions.js"></script> -->
+    <script src="/js/responsive-nav.js"></script>
+</head>
+<body class="bg-gray-100">
+    <!-- Navigation will be inserted by responsive-nav.js -->
+<div id="nav-placeholder"></div>
+    <div class="container mx-auto p-6 max-w-4xl">
+        <!-- Loading State -->
+        <div id="loading" class="flex justify-center items-center py-20">
+            <div class="text-center">
+                <i class="fas fa-spinner fa-spin text-5xl text-blue-500 mb-4"></i>
+                <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+            </div>
+        </div>
+
+        <!-- Settings Content -->
+        <div id="settings-content" class="hidden">
+            <!-- Company Information -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div class="flex items-center justify-between mb-6 border-b pb-4">
+                    <div class="flex items-center">
+                        <i class="fas fa-building text-blue-500 text-3xl mr-4"></i>
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800">ข้อมูลบริษัท</h2>
+                            <p class="text-sm text-gray-600">จัดการข้อมูลบริษัทที่จะแสดงในเอกสารและใบรับสินค้า</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="company-form" onsubmit="saveCompanySettings(event)">
+                    <div class="grid grid-cols-1 gap-6">
+                        <!-- Company Name (Thai) -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-building mr-2 text-blue-500"></i>ชื่อบริษัท (ภาษาไทย)
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" id="company-name-th" required
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น บริษัท ฟาซิแคร์ จำกัด">
+                        </div>
+
+                        <!-- Company Name (English) -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-globe mr-2 text-blue-500"></i>ชื่อบริษัท (ภาษาอังกฤษ)
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" id="company-name-en" required
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น FASICARE Co., Ltd.">
+                        </div>
+
+                        <!-- Address -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-map-marker-alt mr-2 text-blue-500"></i>ที่อยู่
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <textarea id="company-address" rows="3" required
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110"></textarea>
+                        </div>
+
+                        <!-- Phone -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-phone mr-2 text-blue-500"></i>เบอร์โทรศัพท์
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="tel" id="company-phone" required
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น 02-123-4567">
+                        </div>
+
+                        <!-- Email -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-envelope mr-2 text-blue-500"></i>อีเมล
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="email" id="company-email" required
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น service@fasicare.com">
+                        </div>
+
+                        <!-- Website -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-link mr-2 text-blue-500"></i>เว็บไซต์
+                            </label>
+                            <input type="url" id="company-website"
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น www.fasicare.com">
+                        </div>
+
+                        <!-- Tax ID -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="fas fa-file-invoice mr-2 text-blue-500"></i>เลขประจำตัวผู้เสียภาษี
+                            </label>
+                            <input type="text" id="company-tax-id"
+                                class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="เช่น 0123456789012">
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex gap-4 mt-8 pt-6 border-t">
+                        <button type="submit" 
+                            class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md">
+                            <i class="fas fa-save mr-2"></i>บันทึกการตั้งค่า
+                        </button>
+                        <button type="button" onclick="resetForm()"
+                            class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md">
+                            <i class="fas fa-undo mr-2"></i>รีเซ็ต
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Preview Section -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-eye text-green-500 text-2xl mr-3"></i>
+                    <h3 class="text-xl font-bold text-gray-800">ตัวอย่างการแสดงผล</h3>
+                </div>
+                <p class="text-sm text-gray-600 mb-4">ข้อมูลนี้จะแสดงในเอกสารเงื่อนไขการรับสินค้าและใบรับสินค้า</p>
+                
+                <div class="bg-gray-50 border-2 border-gray-200 rounded-lg p-6">
+                    <div class="text-center">
+                        <h4 id="preview-name-th" class="text-xl font-bold text-gray-800 mb-1">บริษัท ฟาซิแคร์ จำกัด</h4>
+                        <h5 id="preview-name-en" class="text-lg font-semibold text-blue-600 mb-3">(FASICARE Co., Ltd.)</h5>
+                        <div class="text-sm text-gray-700 space-y-1">
+                            <p id="preview-address">เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110</p>
+                            <p>
+                                <span id="preview-phone">โทร: 02-123-4567</span> | 
+                                <span id="preview-email">Email: service@fasicare.com</span> | 
+                                <span id="preview-website">www.fasicare.com</span>
+                            </p>
+                            <p id="preview-tax-id" class="text-xs text-gray-600">เลขประจำตัวผู้เสียภาษี: 0123456789012</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api';
+        let currentUser = null;
+
+        // Check authentication
+        function checkAuth() {
+            const token = localStorage.getItem('auth_token');
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            
+            if (!token || !user.email) {
+                alert('กรุณาเข้าสู่ระบบก่อน');
+                window.location.href = '/login-test.html';
+                return false;
+            }
+            
+            currentUser = user;
+            
+            // Check admin permission
+            if (user.role !== 'admin') {
+                alert('คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
+                window.location.href = '/dashboard-test.html';
+                return false;
+            }
+            
+            // Set axios default header
+            axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+            
+            return true;
+        }
+
+        // Load company settings
+        async function loadCompanySettings() {
+            try {
+                const response = await axios.get(`${API_URL}/settings/company`);
+                
+                if (response.data.success) {
+                    const settings = response.data.data || response.data.settings;
+                    fillForm(settings);
+                    updatePreview(settings);
+                } else {
+                    // Use default values
+                    const defaultSettings = getDefaultSettings();
+                    fillForm(defaultSettings);
+                    updatePreview(defaultSettings);
+                }
+                
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('settings-content').classList.remove('hidden');
+            } catch (error) {
+                console.error('Error loading settings:', error);
+                // Use default values if API fails
+                const defaultSettings = getDefaultSettings();
+                fillForm(defaultSettings);
+                updatePreview(defaultSettings);
+                
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('settings-content').classList.remove('hidden');
+            }
+        }
+
+        // Get default settings
+        function getDefaultSettings() {
+            return {
+                company_name_th: 'บริษัท ฟาซิแคร์ จำกัด',
+                company_name_en: 'FASICARE Co., Ltd.',
+                address: 'เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110',
+                phone: '02-123-4567',
+                email: 'service@fasicare.com',
+                website: 'www.fasicare.com',
+                tax_id: '0123456789012'
+            };
+        }
+
+        // Fill form with data
+        function fillForm(data) {
+            document.getElementById('company-name-th').value = data.company_name_th || '';
+            document.getElementById('company-name-en').value = data.company_name_en || '';
+            document.getElementById('company-address').value = data.address || '';
+            document.getElementById('company-phone').value = data.phone || '';
+            document.getElementById('company-email').value = data.email || '';
+            document.getElementById('company-website').value = data.website || '';
+            document.getElementById('company-tax-id').value = data.tax_id || '';
+        }
+
+        // Update preview
+        function updatePreview(data) {
+            document.getElementById('preview-name-th').textContent = data.company_name_th || '-';
+            document.getElementById('preview-name-en').textContent = `(${data.company_name_en || '-'})`;
+            document.getElementById('preview-address').textContent = data.address || '-';
+            document.getElementById('preview-phone').textContent = `โทร: ${data.phone || '-'}`;
+            document.getElementById('preview-email').textContent = `Email: ${data.email || '-'}`;
+            document.getElementById('preview-website').textContent = data.website || '-';
+            
+            if (data.tax_id) {
+                document.getElementById('preview-tax-id').textContent = `เลขประจำตัวผู้เสียภาษี: ${data.tax_id}`;
+                document.getElementById('preview-tax-id').classList.remove('hidden');
+            } else {
+                document.getElementById('preview-tax-id').classList.add('hidden');
+            }
+        }
+
+        // Save company settings
+        async function saveCompanySettings(e) {
+            e.preventDefault();
+            
+            const settings = {
+                company_name_th: document.getElementById('company-name-th').value,
+                company_name_en: document.getElementById('company-name-en').value,
+                address: document.getElementById('company-address').value,
+                phone: document.getElementById('company-phone').value,
+                email: document.getElementById('company-email').value,
+                website: document.getElementById('company-website').value,
+                tax_id: document.getElementById('company-tax-id').value
+            };
+
+            // Update preview
+            updatePreview(settings);
+
+            try {
+                const response = await axios.post(`${API_URL}/settings/company`, settings);
+                
+                if (response.data.success) {
+                    alert('✅ บันทึกการตั้งค่าเรียบร้อยแล้ว');
+                } else {
+                    alert('⚠️ บันทึกข้อมูลในเบราว์เซอร์เรียบร้อยแล้ว (API ยังไม่พร้อม)');
+                }
+                
+                // Save to localStorage as backup
+                localStorage.setItem('company_settings', JSON.stringify(settings));
+            } catch (error) {
+                console.error('Error saving settings:', error);
+                // Save to localStorage as fallback
+                localStorage.setItem('company_settings', JSON.stringify(settings));
+                alert('⚠️ บันทึกข้อมูลในเบราว์เซอร์เรียบร้อยแล้ว (API ยังไม่พร้อม)');
+            }
+        }
+
+        // Reset form
+        function resetForm() {
+            if (confirm('คุณต้องการรีเซ็ตค่าเป็นค่าเริ่มต้นใช่หรือไม่?')) {
+                const defaultSettings = getDefaultSettings();
+                fillForm(defaultSettings);
+                updatePreview(defaultSettings);
+            }
+        }
+
+        // Auto-update preview when typing
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputs = ['company-name-th', 'company-name-en', 'company-address', 'company-phone', 'company-email', 'company-website', 'company-tax-id'];
+            
+            inputs.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', () => {
+                        const settings = {
+                            company_name_th: document.getElementById('company-name-th').value,
+                            company_name_en: document.getElementById('company-name-en').value,
+                            address: document.getElementById('company-address').value,
+                            phone: document.getElementById('company-phone').value,
+                            email: document.getElementById('company-email').value,
+                            website: document.getElementById('company-website').value,
+                            tax_id: document.getElementById('company-tax-id').value
+                        };
+                        updatePreview(settings);
+                    });
+                }
+            });
+        });
+
+        function goToDashboard() {
+            window.location.href = '/dashboard-test.html';
+        }
+
+        function logout() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('user');
+            window.location.href = '/login-test.html';
+        }
+
+        // Initialize
+        if (checkAuth()) {
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            initResponsiveNav();
+            if (checkAuth()) {
+                loadCompanySettings();
+            }
+        });
+    </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

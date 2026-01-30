@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <script src="/js/url-helpers.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายงานสินค้าและอะไหล่ - Fasicare Service Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; }
+        .bg-gradient-blue { background: linear-gradient(135deg, #4c6ef5, #7048e8); }
+        .bg-gradient-orange { background: linear-gradient(135deg, #ff922b, #f06595); }
+        .bg-gradient-green { background: linear-gradient(135deg, #51cf66, #20c997); }
+        .bg-gradient-purple { background: linear-gradient(135deg, #845ef7, #be4bdb); }
+        .card-hover { transition: all 0.2s ease-in-out; cursor: pointer; }
+        .card-hover:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.08); }
+        .modal-open { overflow: hidden; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d1d1; border-radius: 10px; }
+    </style>
+
+    <script src="/js/role-permissions.js" defer></script>
+    <script src="/js/responsive-nav.js" defer></script>
+</head>
+<body class="bg-gray-50">
+    <div id="nav-placeholder"></div>
+    
+    <div class="max-w-6xl mx-auto mt-5 px-4 mb-10">
+
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
+            <div>
+                <h2 class="text-2xl font-extrabold text-gray-800 ">Fasicare <span class="text-indigo-600">Service Desk</span></h2>
+                <p class="text-gray-400 text-xs mt-0.5">สรุปข้อมูลอะไหล่และการซ่อมประจำวัน</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="exportToExcel()" class="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-md active:scale-95">
+                    <i class="fas fa-file-excel"></i> Export Excel
+                </button>
+                <div class="flex items-center gap-2 text-xs font-medium text-gray-400 border-l pl-3 h-8">
+                    <i class="far fa-calendar-alt text-indigo-500"></i> <span id="current-date">-</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <div onclick="showDetail('all')" class="bg-gradient-blue rounded-2xl p-4 text-white card-hover relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-blue-100 text-[10px] font-medium uppercase mb-0.5">Ticket ทั้งหมด</p>
+                    <div id="total-products" class="text-3xl font-black">0</div>
+                </div>
+                <i class="fas fa-list-ul absolute -right-2 -bottom-2 opacity-10 text-5xl"></i>
+            </div>
+            <div onclick="showDetail('used')" class="bg-gradient-orange rounded-2xl p-4 text-white card-hover relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-orange-100 text-[10px] font-medium uppercase mb-0.5">Ticket ที่ใช้อะไหล่</p>
+                    <div id="total-tickets" class="text-3xl font-black">0</div>
+                </div>
+                <i class="fas fa-screwdriver-wrench absolute -right-2 -bottom-2 opacity-10 text-5xl"></i>
+            </div>
+            <div onclick="showDetail('parts')" class="bg-gradient-green rounded-2xl p-4 text-white card-hover relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-green-100 text-[10px] font-medium uppercase mb-0.5">ชนิดอะไหล่สะสม</p>
+                    <div id="total-parts" class="text-3xl font-black">0</div>
+                </div>
+                <i class="fas fa-microchip absolute -right-2 -bottom-2 opacity-10 text-5xl"></i>
+            </div>
+            <div onclick="showDetail('qty')" class="bg-gradient-purple rounded-2xl p-4 text-white card-hover relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-purple-100 text-[10px] font-medium uppercase mb-0.5">จำนวนชิ้นรวม</p>
+                    <div id="total-quantity" class="text-3xl font-black">0</div>
+                </div>
+                <i class="fas fa-box-open absolute -right-2 -bottom-2 opacity-10 text-5xl"></i>
+            </div>
+        </div>
+
+        <div class="flex items-center mb-4">
+            <div class="h-5 w-1 bg-indigo-600 rounded-full mr-3"></div>
+            <h3 class="text-lg font-bold text-gray-700">รายละเอียดรายการเบิกอะไหล่</h3>
+        </div>
+
+        <div id="ticket-cards" class="space-y-4"></div>
+    </div>
+
+    <div id="detailModal" class="fixed inset-0 z-50 hidden bg-gray-900/60 backdrop-blur-sm p-3 flex items-center justify-center">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[85vh] overflow-hidden flex flex-col scale-95 transition-transform duration-300">
+            <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-indigo-50/30">
+                <h3 id="modalTitle" class="text-lg font-black text-gray-800 italic uppercase tracking-tight">รายละเอียดข้อมูล</h3>
+                <button onclick="closeModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-white shadow-sm text-gray-400 hover:text-red-500 transition-all">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="modalBody" class="px-5 py-3 overflow-y-auto custom-scrollbar flex-1 bg-white text-sm"></div>
+            <div class="px-5 py-3 border-t border-gray-50 bg-gray-50 flex justify-end">
+                <button onclick="closeModal()" class="px-5 py-1.5 bg-gray-800 text-white rounded-xl text-sm font-bold hover:bg-black transition-all">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Simple auth check
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+
+      if (!token || !userStr) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'กรุณาเข้าสู่ระบบ',
+          text: 'คุณยังไม่ได้เข้าสู่ระบบ',
+          confirmButtonText: 'ไปหน้า Login'
+        }).then(() => {
+          window.location.href = '/login-test.html';
+        });
+        return false;
+      }
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+        let cachedApiData = [];
+
+        // Set Thai Date
+        document.getElementById('current-date').textContent = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+
+        // Fetch Data from API
+        async function fetchData() {
+            const ticketCardsContainer = document.getElementById('ticket-cards');
+            const token = localStorage.getItem('auth_token');
+            ticketCardsContainer.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm animate-pulse">กำลังโหลดข้อมูล...</div>';
+
+            try {
+                const response = await axios.get('/api/spare-parts/report', { headers: { 'Authorization': `Bearer ${token}` } });
+                cachedApiData = response.data.data || response.data || [];
+                displayAllTickets(cachedApiData);
+            } catch (err) {
+                console.error(err);
+                ticketCardsContainer.innerHTML = '<div class="p-10 text-red-500 text-center text-sm bg-white rounded-2xl border border-dashed border-red-200">เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์</div>';
+            }
+        }
+
+        // Display Data into Cards
+        function displayAllTickets(apiData) {
+            const ticketCardsContainer = document.getElementById('ticket-cards');
+            let ticketsWithPartsCount = 0, totalPartsCount = 0, totalQuantityCount = 0;
+            ticketCardsContainer.innerHTML = '';
+
+            if (apiData.length === 0) {
+                ticketCardsContainer.innerHTML = '<div class="text-center py-10 text-gray-400">ไม่พบข้อมูลในระบบ</div>';
+                return;
+            }
+
+            apiData.forEach(ticket => {
+                const brand = ticket.brand || '-', 
+                      ticketNumber = ticket.ticket_number || '-', 
+                      reporter = ticket.reporter_name || '-', 
+                      sn = ticket.serial_number || '-';
+                
+                const parts = (ticket.spare_parts && Array.isArray(ticket.spare_parts)) ? ticket.spare_parts : [];
+                const ticketTotalQty = parts.reduce((sum, p) => sum + (Number(p.spare_parts_quantity) || 0), 0);
+                
+                if (parts.length > 0) { 
+                    ticketsWithPartsCount++; 
+                    totalPartsCount += parts.length; 
+                    totalQuantityCount += ticketTotalQty; 
+                }
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:border-indigo-200 transition-all";
+                card.innerHTML = `
+                    <div class="p-5">
+                        <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+                            <div class="flex-1">
+                                <span class="px-2 py-0.5 bg-indigo-50 text-indigo-500 text-[9px] font-black rounded uppercase border border-indigo-100">Product Info</span>
+                                <h3 class="text-xl font-extrabold text-gray-800 mt-1">${brand}</h3>
+                                <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-[12px] text-gray-500">
+                                    <div class="flex items-center"><i class="fas fa-hashtag mr-1.5 text-indigo-400"></i><span class="font-mono font-bold">${ticketNumber}</span></div>
+                                    <div class="flex items-center"><i class="fas fa-user mr-1.5 text-gray-300"></i><span>${reporter}</span></div>
+                                    <div class="flex items-center"><i class="fas fa-qrcode mr-1.5 text-gray-300"></i><span>S/N: ${sn}</span></div>
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="px-4 py-2 bg-gray-50 rounded-xl text-center border border-gray-50 min-w-[70px]">
+                                    <p class="text-[9px] text-gray-400 font-bold uppercase">Items</p>
+                                    <p class="font-black text-gray-700 text-lg">${parts.length}</p>
+                                </div>
+                                <div class="px-4 py-2 ${parts.length > 0 ? 'bg-indigo-600 text-white shadow-md' : 'bg-gray-100 text-gray-300'} rounded-xl text-center min-w-[70px]">
+                                    <p class="text-[9px] opacity-70 font-bold uppercase">Qty</p>
+                                    <p class="font-black text-lg">${ticketTotalQty}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-xl border border-gray-50">
+                            <table class="w-full text-left text-sm min-w-[600px]">
+                                <thead>
+                                    <tr class="bg-gray-50 text-gray-400 border-b border-gray-100">
+                                        <th class="px-4 py-2 text-[10px] font-bold uppercase tracking-widest">รหัสอะไหล่</th>
+                                        <th class="px-4 py-2 text-[10px] font-bold uppercase tracking-widest">Serial No./Lot No.</th>
+                                        <th class="px-4 py-2 text-[10px] font-bold uppercase tracking-widest">ชื่ออะไหล่</th>
+                                        <th class="px-4 py-2 text-center text-[10px] font-bold uppercase tracking-widest">จำนวน</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-50">
+                                    ${parts.length > 0 ? parts.map(part => `
+                                        <tr class="hover:bg-indigo-50/20 transition-colors">
+                                            <td class="px-4 py-2 font-mono text-[11px] text-indigo-600 font-bold">${part.part_code || '-'}</td>
+                                            <td class="px-4 py-2 text-gray-500 text-[11px] font-medium">${part.part_number || '-'}</td>
+                                            <td class="px-4 py-2 text-gray-600 text-[13px]">${part.part_name || '-'}</td>
+                                            <td class="px-4 py-2 text-center">
+                                                <span class="inline-block px-2.5 py-0.5 bg-orange-50 text-orange-600 font-black rounded-full text-[11px] border border-orange-100">
+                                                    ${part.spare_parts_quantity || 0}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    `).join('') : `
+                                        <tr><td colspan="4" class="px-4 py-6 text-center text-gray-300 italic text-xs">ไม่มีการเบิกใช้อะไหล่สำหรับเครื่องนี้</td></tr>
+                                    `}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+                ticketCardsContainer.appendChild(card);
+            });
+
+            // Update Statistics
+            document.getElementById('total-products').textContent = apiData.length;
+            document.getElementById('total-tickets').textContent = ticketsWithPartsCount;
+            document.getElementById('total-parts').textContent = totalPartsCount;
+            document.getElementById('total-quantity').textContent = totalQuantityCount;
+        }
+
+        // Export Function
+        function exportToExcel() {
+            if (cachedApiData.length === 0) {
+                alert("ไม่มีข้อมูลสำหรับ Export");
+                return;
+            }
+
+            const excelData = [];
+            cachedApiData.forEach(ticket => {
+                const parts = (ticket.spare_parts && Array.isArray(ticket.spare_parts)) ? ticket.spare_parts : [];
+                
+                if (parts.length > 0) {
+                    parts.forEach(part => {
+                        excelData.push({
+                            "เลขที่ Ticket": ticket.ticket_number || '-',
+                            "ยี่ห้อ/รุ่น": ticket.brand || '-',
+                            "ผู้แจ้ง/ลูกค้า": ticket.reporter_name || '-',
+                            "Serial เครื่อง": ticket.serial_number || '-',
+                            "รหัสอะไหล่": part.part_code || '-',
+                            "Serial/Lot อะไหล่": part.part_number || '-',
+                            "ชื่ออะไหล่": part.part_name || '-',
+                            "จำนวน": part.spare_parts_quantity || 0,
+                            "วันที่สกัดข้อมูล": document.getElementById('current-date').textContent
+                        });
+                    });
+                }
+            });
+
+            if (excelData.length === 0) {
+                alert("ไม่พบรายการเบิกอะไหล่สำหรับนำออกข้อมูล");
+                return;
+            }
+
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "DailyReport");
+
+            // Auto-width adjustment
+            const wscols = [
+                {wch: 15}, {wch: 20}, {wch: 20}, {wch: 20}, 
+                {wch: 15}, {wch: 20}, {wch: 35}, {wch: 10}, {wch: 15}
+            ];
+            worksheet['!cols'] = wscols;
+
+            const fileName = `Fasicare_Parts_Report_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+        }
+
+        // Modal Controls
+        function showDetail(type) {
+            const modal = document.getElementById('detailModal'), title = document.getElementById('modalTitle'), body = document.getElementById('modalBody');
+            modal.classList.remove('hidden');
+            document.body.classList.add('modal-open');
+            body.innerHTML = '';
+            
+            if (type === 'all') {
+                title.innerHTML = '<i class="fas fa-file-lines mr-2 text-indigo-500"></i> ทิเก็ตทั้งหมด';
+                body.innerHTML = generateTicketListTable(cachedApiData);
+            } else if (type === 'used') {
+                title.innerHTML = '<i class="fas fa-tools mr-2 text-orange-500"></i> ทิเก็ตที่เบิกอะไหล่';
+                body.innerHTML = generateTicketListTable(cachedApiData.filter(t => t.spare_parts && t.spare_parts.length > 0));
+            } else if (type === 'parts' || type === 'qty') {
+                title.innerHTML = '<i class="fas fa-boxes-stacked mr-2 text-green-500"></i> สรุปอะไหล่รวม';
+                body.innerHTML = generateAllPartsSummaryTable();
+            }
+        }
+
+        function generateTicketListTable(data) {
+            if (data.length === 0) return '<p class="text-center py-5 text-gray-400">ไม่มีข้อมูล</p>';
+            return `
+                <table class="w-full text-left">
+                    <thead class="border-b border-gray-100 text-[10px] uppercase font-bold text-gray-400">
+                        <tr><th class="py-2 px-1">Ticket #</th><th class="py-2 px-1">Brand</th><th class="py-2 px-1 text-center">Status</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        ${data.map(t => `
+                            <tr>
+                                <td class="py-2.5 px-1 font-mono font-bold text-indigo-600">${t.ticket_number}</td>
+                                <td class="py-2.5 px-1 text-gray-700">${t.brand || '-'}</td>
+                                <td class="py-2.5 px-1 text-center">
+                                    ${t.spare_parts && t.spare_parts.length > 0 ? '<span class="text-[9px] text-green-500 font-bold bg-green-50 px-1.5 py-0.5 rounded border border-green-100">USED</span>' : '<span class="text-[9px] text-gray-300 font-bold">NONE</span>'}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        function generateAllPartsSummaryTable() {
+            let allPartsMap = {};
+            cachedApiData.forEach(t => { 
+                if(t.spare_parts) {
+                    t.spare_parts.forEach(p => {
+                        const key = p.part_code || 'N/A';
+                        if(!allPartsMap[key]) {
+                            allPartsMap[key] = { name: p.part_name, qty: 0, code: p.part_code };
+                        }
+                        allPartsMap[key].qty += (Number(p.spare_parts_quantity) || 0);
+                    });
+                }
+            });
+            const partsArray = Object.values(allPartsMap);
+            if (partsArray.length === 0) return '<p class="text-center py-5 text-gray-400">ไม่มีข้อมูลอะไหล่</p>';
+            
+            return `
+                <table class="w-full text-left">
+                    <thead class="border-b border-gray-100 text-[10px] uppercase font-bold text-gray-400">
+                        <tr><th class="py-2 px-1">Code</th><th class="py-2 px-1">Part Name</th><th class="py-2 px-1 text-center">Total Qty</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        ${partsArray.map(p => `
+                            <tr>
+                                <td class="py-2.5 px-1 font-mono font-bold text-indigo-500">${p.code || '-'}</td>
+                                <td class="py-2.5 px-1 text-gray-700">${p.name || '-'}</td>
+                                <td class="py-2.5 px-1 text-center font-black text-orange-600">${p.qty}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        function closeModal() { 
+            document.getElementById('detailModal').classList.add('hidden'); 
+            document.body.classList.remove('modal-open'); 
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      
+            fetchData();
+        });
+    </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

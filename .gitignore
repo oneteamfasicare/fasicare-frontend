@@ -1,0 +1,52 @@
+# Build files
+dist/
+build/
+.cache/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary files
+*.tmp
+*.temp
+.temp/
+
+# Node modules (if any build tools)
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# Backup files
+*.backup
+*.bak
+
+# Test files
+*.test.html
+test-*.html
+*-test.html
+
+# Scripts (keep for reference but not deploy)
+*.sh
+!update-*.sh
+
+# Reports
+*-report.txt
+*-errors.txt

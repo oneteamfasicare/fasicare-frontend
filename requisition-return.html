@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คืนอะไหล่ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <!-- Axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <!-- Navigation Placeholder -->
+  <div id="nav-placeholder"></div>
+
+  <!-- Loading State -->
+  <div id="loading" class="container mx-auto p-6 mt-8">
+    <div class="bg-white rounded-lg shadow-md p-8 text-center">
+      <i class="fas fa-spinner fa-spin text-4xl text-orange-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+      <p class="text-xs text-gray-400 mt-2">กำลังเรียก API เพื่อดึงข้อมูลใบเบิกและรายการอะไหล่</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="content" class="container mx-auto p-6 mt-8 hidden">
+    <!-- Page Header -->
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-gray-800">
+        <i class="fas fa-undo text-orange-600 mr-3"></i>
+        คืนอะไหล่
+      </h1>
+      <p class="text-gray-600 mt-2">
+        ใบเบิกเลขที่: <span id="requisition-number" class="font-semibold">-</span>
+      </p>
+    </div>
+
+    <!-- Alert Message -->
+    <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-6">
+      <div class="flex items-start">
+        <i class="fas fa-exclamation-triangle text-yellow-500 mt-1 mr-3"></i>
+        <div>
+          <p class="font-semibold text-yellow-800">แจ้งคืนอะไหล่ที่เหลือ</p>
+          <p class="text-sm text-yellow-700">กรุณาระบุจำนวนที่คืนและรอ Admin ตรวจสอบอนุมัติ</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Requisition Info -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">
+        <i class="fas fa-info-circle mr-2 text-blue-600"></i>ข้อมูลใบเบิก
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <p class="text-sm text-gray-600">Ticket</p>
+          <p class="font-semibold" id="ticket-number">-</p>
+        </div>
+        <div>
+          <p class="text-sm text-gray-600">ช่างผู้เบิก</p>
+          <p class="font-semibold" id="technician-name">-</p>
+        </div>
+        <div>
+          <p class="text-sm text-gray-600">วันที่บันทึกการใช้</p>
+          <p class="font-semibold" id="usage-date">-</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Return Form -->
+    <form id="return-form" class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">
+        <i class="fas fa-list mr-2 text-orange-600"></i>รายการอะไหล่ที่ค้างคืน
+      </h3>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">รหัสอะไหล่</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">ชื่ออะไหล่</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">เบิกไป</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">ใช้แล้ว</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">ค้างคืน</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">คืน <span class="text-red-500">*</span></th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">หน่วย</th>
+            </tr>
+          </thead>
+          <tbody id="items-table-body">
+            <!-- Items will be loaded here -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Return Notes -->
+      <div class="mt-6">
+        <label class="block text-sm font-medium text-gray-700 mb-2">หมายเหตุการคืน</label>
+        <textarea
+          id="return_notes"
+          rows="3"
+          placeholder="ระบุรายละเอียดการคืน เช่น คืนอะไหล่ที่เหลือ 1 ชิ้น สภาพสมบูรณ์"
+          class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500"
+        ></textarea>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex justify-end space-x-3 mt-6">
+        <button
+          type="button"
+          id="btn-cancel"
+          class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg transition"
+        >
+          <i class="fas fa-times mr-2"></i>ยกเลิก
+        </button>
+        <button
+          type="submit"
+          id="btn-submit"
+          class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-3 rounded-lg transition"
+        >
+          <i class="fas fa-check mr-2"></i>ส่งคำขอคืนอะไหล่
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let requisitionId = null;
+    let requisitionData = null;
+
+    // -----------------------------
+    // ✅ SweetAlert helpers
+    // -----------------------------
+    const Toast = Swal.mixin({
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2200,
+      timerProgressBar: true
+    });
+
+    function swalError(title, text) {
+      return Swal.fire({
+        icon: 'error',
+        title: title || 'เกิดข้อผิดพลาด',
+        text: text || 'โปรดลองใหม่อีกครั้ง',
+        confirmButtonText: 'ตกลง'
+      });
+    }
+
+    function swalWarn(title, text) {
+      return Swal.fire({
+        icon: 'warning',
+        title: title || 'แจ้งเตือน',
+        text: text || '',
+        confirmButtonText: 'ตกลง'
+      });
+    }
+
+    function swalInfo(title, text) {
+      return Swal.fire({
+        icon: 'info',
+        title: title || 'ข้อมูล',
+        text: text || '',
+        confirmButtonText: 'ตกลง'
+      });
+    }
+
+    function toastSuccess(text) {
+      return Toast.fire({ icon: 'success', title: text || 'สำเร็จ' });
+    }
+
+    function toastError(text) {
+      return Toast.fire({ icon: 'error', title: text || 'ไม่สำเร็จ' });
+    }
+
+    function toastWarn(text) {
+      return Toast.fire({ icon: 'warning', title: text || 'โปรดตรวจสอบ' });
+    }
+
+    async function swalLoading(title = 'กำลังทำรายการ...') {
+      Swal.fire({
+        title,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading()
+      });
+    }
+
+    // -----------------------------
+    // Auth
+    // -----------------------------
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user?.email) {
+        swalInfo('กรุณาเข้าสู่ระบบก่อน', 'ระบบจะพาไปหน้าเข้าสู่ระบบ').then(() => {
+          window.location.href = '/login-test.html';
+        });
+        return false;
+      }
+
+      currentUser = user;
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // -----------------------------
+    // Utils
+    // -----------------------------
+    function formatDate(dateString) {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'","&#039;");
+    }
+
+    function showContent() {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('content').classList.remove('hidden');
+    }
+
+    function hideContentShowLoading() {
+      document.getElementById('content').classList.add('hidden');
+      document.getElementById('loading').classList.remove('hidden');
+    }
+
+    // ✅ normalize items ให้รองรับหลาย schema
+    function normalizeItems(rawItems = []) {
+      return rawItems.map(it => {
+        const qty = Number(it.quantity ?? it.quantity_requested ?? 0);
+        const used = Number(it.quantity_used ?? 0);
+        const returned = Number(it.quantity_returned ?? 0);
+        const pending = Number(it.quantity_pending ?? (qty - used - returned));
+
+        return {
+          id: it.id,
+          code: it.spare_part_code ?? it.part_code ?? it.sparePartsCode ?? '-',
+          name: it.spare_part_name ?? it.part_name ?? it.sparePartsName ?? '-',
+          unit: it.unit ?? 'ชิ้น',
+          quantity: Number.isFinite(qty) ? qty : 0,
+          used: Number.isFinite(used) ? used : 0,
+          returned: Number.isFinite(returned) ? returned : 0,
+          pending: Number.isFinite(pending) ? pending : 0
+        };
+      });
+    }
+
+    // -----------------------------
+    // API
+    // -----------------------------
+    async function apiGetRequisition(id) {
+      const res = await axios.get(`${API_URL}/requisitions/${id}`);
+      if (!res?.data?.success) throw new Error(res?.data?.message || 'Load requisition failed');
+      return res.data.data;
+    }
+
+    async function apiGetTicketSpareParts(ticketId) {
+      const res = await axios.get(`${API_URL}/tickets/${ticketId}/spare-parts`);
+      const rows = res?.data?.data;
+      return Array.isArray(rows) ? rows : [];
+    }
+
+    // -----------------------------
+    // Render
+    // -----------------------------
+    function renderHeader(header) {
+      document.getElementById('requisition-number').textContent = header.requisition_number || '-';
+      document.getElementById('ticket-number').textContent = header.ticket_number || '-';
+      document.getElementById('technician-name').textContent = header.technician_name || '-';
+      document.getElementById('usage-date').textContent = formatDate(header.usage_recorded_date);
+    }
+
+    function renderItems(items) {
+      const tbody = document.getElementById('items-table-body');
+      tbody.innerHTML = '';
+
+      const pendingItems = items.filter(it => it.pending > 0);
+
+      if (!pendingItems.length) {
+        tbody.innerHTML = `
+          <tr class="border-t">
+            <td colspan="7" class="px-4 py-6 text-center text-gray-500">
+              ไม่มีรายการอะไหล่ที่ต้องคืน
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      pendingItems.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-t';
+        tr.innerHTML = `
+          <td class="px-4 py-3">${escapeHtml(item.code)}</td>
+          <td class="px-4 py-3">${escapeHtml(item.name)}</td>
+          <td class="px-4 py-3 text-center">${item.quantity}</td>
+          <td class="px-4 py-3 text-center">${item.used}</td>
+          <td class="px-4 py-3 text-center font-semibold text-red-600">${item.pending}</td>
+          <td class="px-4 py-3 text-center">
+            <input
+              type="number"
+              id="quantity_returned_${item.id}"
+              name="quantity_returned[]"
+              data-item-id="${item.id}"
+              data-max="${item.pending}"
+              min="0"
+              max="${item.pending}"
+              value="${item.pending}"
+              required
+              class="w-20 px-2 py-1 border rounded text-center focus:ring-2 focus:ring-orange-500"
+            >
+          </td>
+          <td class="px-4 py-3">${escapeHtml(item.unit)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -----------------------------
+    // Main load
+    // -----------------------------
+    async function loadRequisitionAndItems() {
+      try {
+        hideContentShowLoading();
+
+        // 1) โหลดใบเบิก
+        requisitionData = await apiGetRequisition(requisitionId);
+
+        // 2) ตรวจสถานะ: ต้อง pending_return เท่านั้น
+        if (requisitionData.status !== 'pending_return') {
+          await swalWarn(
+            'ไม่สามารถคืนอะไหล่ได้',
+            'สถานะใบเบิกต้องเป็น "ค้างคืน" (pending_return) เท่านั้น'
+          );
+          window.history.back();
+          return;
+        }
+
+        // 3) items จาก requisition ถ้ามี / ไม่มีก็ fallback ไป ticket spare-parts
+        let rawItems = Array.isArray(requisitionData.items) ? requisitionData.items : null;
+
+        if (!rawItems) {
+          const ticketId = requisitionData.ticket_id;
+          if (!ticketId) {
+            await swalWarn('ไม่พบข้อมูล', 'ไม่พบ ticket_id ในใบเบิก');
+            window.history.back();
+            return;
+          }
+          rawItems = await apiGetTicketSpareParts(ticketId);
+        }
+
+        const items = normalizeItems(rawItems);
+
+        // 4) ต้องมี pending > 0 อย่างน้อย 1 รายการ
+        const hasPending = items.some(it => it.pending > 0);
+        if (!hasPending) {
+          await swalInfo('ไม่มีรายการที่ต้องคืน', 'ไม่พบอะไหล่ที่ค้างคืนในใบเบิกนี้');
+          window.history.back();
+          return;
+        }
+
+        renderHeader(requisitionData);
+        renderItems(items);
+        showContent();
+
+        toastSuccess('โหลดข้อมูลสำเร็จ');
+
+      } catch (error) {
+        console.error('Error loading requisition:', error);
+        await swalError('โหลดข้อมูลไม่สำเร็จ', (error.response?.data?.message || error.message));
+        window.history.back();
+      }
+    }
+
+    // -----------------------------
+    // Submit return form
+    // -----------------------------
+    document.getElementById('return-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // ✅ confirm ก่อนส่ง (ปรับข้อความได้)
+      const confirm = await Swal.fire({
+        icon: 'question',
+        title: 'ยืนยันส่งคำขอคืนอะไหล่?',
+        text: 'ระบบจะส่งคำขอคืนอะไหล่ให้ Admin ตรวจสอบอนุมัติ',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันส่ง',
+        cancelButtonText: 'ยกเลิก'
+      });
+
+      if (!confirm.isConfirmed) return;
+
+      const submitBtn = document.getElementById('btn-submit');
+      const originalText = submitBtn.innerHTML;
+
+      try {
+        // lock ui
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+        submitBtn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...`;
+
+        await swalLoading('กำลังส่งคำขอคืนอะไหล่...');
+
+        const inputs = document.querySelectorAll('input[name="quantity_returned[]"]');
+        const items = [];
+
+        let hasReturn = false;
+
+        for (const input of inputs) {
+          const itemId = Number(input.dataset.itemId);
+          const maxQuantity = Number(input.dataset.max);
+          const quantityReturned = Number.parseInt(input.value, 10) || 0;
+
+          if (!Number.isFinite(itemId) || itemId <= 0) {
+            Swal.close();
+            await swalWarn('ข้อมูลผิดปกติ', 'พบรายการอะไหล่ผิดปกติ (item id ไม่ถูกต้อง)');
+            return;
+          }
+
+          if (!Number.isFinite(maxQuantity) || maxQuantity < 0) {
+            Swal.close();
+            await swalWarn('ข้อมูลผิดปกติ', `พบจำนวนค้างคืนผิดปกติ (อะไหล่ ID ${itemId})`);
+            return;
+          }
+
+          if (quantityReturned > maxQuantity) {
+            Swal.close();
+            await swalWarn('จำนวนไม่ถูกต้อง', `จำนวนที่คืนของอะไหล่ ID ${itemId} มากกว่าที่ค้างคืน`);
+            return;
+          }
+
+          if (quantityReturned > 0) hasReturn = true;
+
+          items.push({ id: itemId, quantity_returned: quantityReturned });
+        }
+
+        if (!hasReturn) {
+          Swal.close();
+          await swalWarn('กรุณาระบุจำนวน', 'กรุณาระบุจำนวนอะไหล่ที่ต้องการคืนอย่างน้อย 1 รายการ');
+          return;
+        }
+
+        const returnNotes = document.getElementById('return_notes').value || null;
+
+        const payload = {
+          items,
+          return_notes: returnNotes
+        };
+
+        const resp = await axios.post(`${API_URL}/requisitions/${requisitionId}/return`, payload);
+
+        Swal.close();
+
+        if (resp?.data?.success) {
+          await Swal.fire({
+            icon: 'success',
+            title: 'ส่งคำขอคืนอะไหล่สำเร็จ',
+            text: 'รอ Admin อนุมัติ',
+            confirmButtonText: 'ไปหน้าใบเบิก'
+          });
+          window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+        } else {
+          await swalError('ส่งคำขอไม่สำเร็จ', (resp?.data?.message || 'เกิดข้อผิดพลาด'));
+        }
+
+      } catch (error) {
+        console.error('Error returning items:', error);
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาด', (error.response?.data?.message || error.message));
+      } finally {
+        // unlock ui
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+        submitBtn.innerHTML = originalText;
+      }
+    });
+
+    // Cancel button
+    document.getElementById('btn-cancel').addEventListener('click', async () => {
+      const confirm = await Swal.fire({
+        icon: 'warning',
+        title: 'ยกเลิกการคืนอะไหล่?',
+        text: 'ข้อมูลที่กรอกไว้จะไม่ถูกส่ง',
+        showCancelButton: true,
+        confirmButtonText: 'ออกจากหน้านี้',
+        cancelButtonText: 'อยู่หน้านี้'
+      });
+
+      if (confirm.isConfirmed) window.history.back();
+    });
+
+    // -----------------------------
+    // Initialize
+    // -----------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (!checkAuth()) return;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      requisitionId = urlParams.get('id');
+
+      if (!requisitionId) {
+        swalWarn('ไม่พบเลขที่ใบเบิก', 'ระบบจะพาไปหน้ารายการใบเบิก').then(() => {
+          window.location.href = '/requisitions.html';
+        });
+        return;
+      }
+
+      loadRequisitionAndItems();
+    });
+  </script>
+</body>
+</html>

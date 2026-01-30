@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Technician Dashboard - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation Placeholder -->
+  <div id="nav-placeholder"></div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    <!-- Dashboard Content -->
+    <div id="dashboard-content">
+      <div class="text-center py-12">
+        <i class="fas fa-spinner fa-spin text-4xl mb-4" style="color: var(--brand-teal);"></i>
+        <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+
+    <!-- Status Filter Cards -->
+    <div id="status-summary-section" class="mt-8"></div>
+
+    <!-- Tickets Table -->
+    <div id="tickets-list" class="mt-8 bg-white rounded-lg shadow-md p-6">
+
+      <!-- Date Filter and Export -->
+      <div class="flex flex-wrap gap-4 mb-6">
+        <div class="flex items-center gap-2">
+          <label class="text-sm font-semibold text-gray-700">ตั้งแต่:</label>
+          <input type="date" id="date-from" class="border rounded px-3 py-2 text-sm" onchange="applyDateFilter()">
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-sm font-semibold text-gray-700">ถึง:</label>
+          <input type="date" id="date-to" class="border rounded px-3 py-2 text-sm" onchange="applyDateFilter()">
+        </div>
+
+        <button onclick="clearDateFilter()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm">
+          <i class="fas fa-times mr-2"></i>ล้างวันที่
+        </button>
+
+        <div class="flex-grow"></div>
+
+        <button onclick="exportToExcel()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg">
+          <i class="fas fa-file-excel mr-2"></i>Export Excel
+        </button>
+      </div>
+
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold text-gray-800">
+          <i class="fas fa-list mr-2"></i><span id="tickets-title">รายการ Tickets ทั้งหมด</span>
+        </h2>
+        <button id="clear-filter" class="hidden bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition" onclick="clearFilter()">
+          <i class="fas fa-times mr-2"></i>ล้างตัวกรอง
+        </button>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="mb-6">
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <i class="fas fa-search text-gray-400"></i>
+          </div>
+          <input
+            type="text"
+            id="search-input"
+            class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-2 focus:border-blue-500 text-sm"
+            style="--tw-ring-color: var(--brand-teal);"
+            placeholder="ค้นหาด้วย Ticket Number, ชื่อลูกค้า, สินค้า, รุ่น/FG, Serial No., สถานะ..."
+            oninput="searchTickets()"
+          />
+        </div>
+        <p class="text-xs text-gray-500 mt-2">
+          <i class="fas fa-info-circle mr-1"></i>
+          พิมพ์เพื่อค้นหา Tickets (ค้นหาแบบ Real-time)
+        </p>
+      </div>
+
+      <div id="tickets-table">
+        <p class="text-gray-600">กำลังโหลดข้อมูล Tickets...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let authToken = null;
+
+    // =========================
+    // Auth
+    // =========================
+    function checkAuth() {
+      authToken = localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+
+      if (!authToken || !userStr) {
+        alert('กรุณาเข้าสู่ระบบก่อน');
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      currentUser = JSON.parse(userStr);
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${authToken}`;
+      return true;
+    }
+
+    function logout() {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('user');
+      window.location.href = '/login-test.html';
+    }
+
+    // =========================
+    // Dashboard (Technician)
+    // =========================
+    async function loadDashboard() {
+      try {
+        // Fetch tickets
+        const ticketsResponse = await axios.get(`${API_URL}/tickets`);
+        const allTickets = ticketsResponse.data.tickets || [];
+        const myTickets = allTickets.filter(t => Number(t.assigned_to) === Number(currentUser.id));
+
+        // Fetch requisitions
+        const reqResponse = await axios.get(`${API_URL}/requisitions`);
+        const allRequisitions = reqResponse.data.requisitions || [];
+        const myRequisitions = allRequisitions.filter(r => Number(r.technician_id) === Number(currentUser.id));
+
+        // Calculate stats
+        const totalTickets = myTickets.length;
+        const totalRequisitions = myRequisitions.length;
+        
+        const pendingTickets = myTickets.filter(t => ['new', 'assigned'].includes(t.status)).length;
+        const inProgressTickets = myTickets.filter(t => ['in_progress', 'requisition', 'waiting_spare_part', 'part_ready', 'repaired'].includes(t.status)).length;
+        const completedTickets = myTickets.filter(t => ['completed', 'closed', 'delivering'].includes(t.status)).length;
+
+        // Render cards
+        const html = `
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            
+            <!-- Total Tickets -->
+            <div class="relative overflow-hidden group bg-white rounded-2xl p-6 shadow-sm border border-slate-100 cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1" onclick="filterByStatus('all')">
+              <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
+                <i class="fas fa-ticket-alt text-6xl text-blue-600"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center mb-4 group-hover:bg-blue-600 transition-colors">
+                  <i class="fas fa-ticket-alt text-blue-600 group-hover:text-white"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-500 uppercase tracking-wider">งานทั้งหมด</p>
+                <div class="flex items-end gap-2">
+                  <h3 class="text-3xl font-bold text-slate-800">${totalTickets}</h3>
+                  <span class="text-xs text-blue-500 mb-1.5 font-semibold">รายการ</span>
+                </div>
+              </div>
+              <div class="absolute bottom-0 left-0 w-full h-1 bg-blue-500"></div>
+            </div>
+
+            <!-- Pending Tickets -->
+            <div class="relative overflow-hidden group bg-white rounded-2xl p-6 shadow-sm border border-slate-100 cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1" onclick="filterByStatus('new,assigned')">
+              <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
+                <i class="fas fa-clock text-6xl text-amber-600"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center mb-4 group-hover:bg-amber-500 transition-colors">
+                  <i class="fas fa-clock text-amber-600 group-hover:text-white"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-500 uppercase tracking-wider">รอดำเนินการ</p>
+                <div class="flex items-end gap-2">
+                  <h3 class="text-3xl font-bold text-slate-800">${pendingTickets}</h3>
+                  <span class="text-xs text-amber-500 mb-1.5 font-semibold">รอคิว</span>
+                </div>
+              </div>
+              <div class="absolute bottom-0 left-0 w-full h-1 bg-amber-500"></div>
+            </div>
+
+            <!-- In Progress Tickets -->
+            <div class="relative overflow-hidden group bg-white rounded-2xl p-6 shadow-sm border border-slate-100 cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1" onclick="filterByStatus('in_progress,requisition,waiting_spare_part,part_ready,repaired')">
+              <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
+                <i class="fas fa-tools text-6xl text-orange-600"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center mb-4 group-hover:bg-orange-500 transition-colors">
+                  <i class="fas fa-tools text-orange-600 group-hover:text-white"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-500 uppercase tracking-wider">กำลังดำเนินการ</p>
+                <div class="flex items-end gap-2">
+                  <h3 class="text-3xl font-bold text-slate-800">${inProgressTickets}</h3>
+                  <span class="text-xs text-orange-500 mb-1.5 font-semibold">กำลังซ่อม</span>
+                </div>
+              </div>
+              <div class="absolute bottom-0 left-0 w-full h-1 bg-orange-500"></div>
+            </div>
+
+            <!-- Completed Tickets -->
+            <div class="relative overflow-hidden group bg-white rounded-2xl p-6 shadow-sm border border-slate-100 cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1" onclick="filterByStatus('completed,closed,delivering')">
+              <div class="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
+                <i class="fas fa-check-circle text-6xl text-emerald-600"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center mb-4 group-hover:bg-emerald-500 transition-colors">
+                  <i class="fas fa-check-circle text-emerald-600 group-hover:text-white"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-500 uppercase tracking-wider">เสร็จสิ้น</p>
+                <div class="flex items-end gap-2">
+                  <h3 class="text-3xl font-bold text-slate-800">${completedTickets}</h3>
+                  <span class="text-xs text-emerald-500 mb-1.5 font-semibold">สำเร็จ</span>
+                </div>
+              </div>
+              <div class="absolute bottom-0 left-0 w-full h-1 bg-emerald-500"></div>
+            </div>
+
+          </div>
+
+          <!-- Additional Metrics -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            
+            <!-- Total Requisitions -->
+            <div class="relative overflow-hidden group bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <div class="absolute top-0 right-0 p-3 opacity-10">
+                <i class="fas fa-clipboard-list text-6xl text-purple-600"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center mb-4">
+                  <i class="fas fa-clipboard-list text-purple-600"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-500 uppercase tracking-wider">ใบเบิกอะไหล่ทั้งหมด</p>
+                <div class="flex items-end gap-2">
+                  <h3 class="text-3xl font-bold text-slate-800">${totalRequisitions}</h3>
+                  <span class="text-xs text-purple-500 mb-1.5 font-semibold">รายการ</span>
+                </div>
+              </div>
+              <div class="absolute bottom-0 left-0 w-full h-1 bg-purple-500"></div>
+            </div>
+
+            <!-- Welcome Message -->
+            <div class="relative overflow-hidden bg-gradient-to-br from-teal-500 to-teal-600 rounded-2xl p-6 shadow-sm text-white">
+              <div class="absolute top-0 right-0 p-3 opacity-20">
+                <i class="fas fa-user-cog text-6xl"></i>
+              </div>
+              <div class="relative z-10">
+                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center mb-4">
+                  <i class="fas fa-user-cog text-white"></i>
+                </div>
+                <p class="text-sm font-medium uppercase tracking-wider">ยินดีต้อนรับ</p>
+                <h3 class="text-2xl font-bold mt-2">${currentUser.full_name || currentUser.username}</h3>
+                <p class="text-xs mt-2 opacity-90">งานที่มอบหมายให้คุณแสดงอยู่ด้านล่าง</p>
+              </div>
+            </div>
+
+          </div>
+        `;
+
+        document.getElementById('dashboard-content').innerHTML = html;
+
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        document.getElementById('dashboard-content').innerHTML = `
+          <div class="text-center py-4 text-red-600">
+            <i class="fas fa-exclamation-triangle text-3xl mb-2"></i>
+            <p class="font-semibold">โหลดข้อมูล Dashboard ไม่สำเร็จ</p>
+          </div>
+        `;
+      }
+    }
+
+    // =========================
+    // Tickets (FIX: response.data.tickets)
+    // แสดงเฉพาะ assigned_to == currentUser.id
+    // =========================
+    async function loadTickets() {
+      try {
+        const response = await axios.get(`${API_URL}/tickets`);
+        console.log('Tickets response:', response.data);
+
+        if (!response.data || response.data.success !== true) {
+          document.getElementById('tickets-table').innerHTML =
+            `<p class="text-red-600">โหลด Tickets ไม่สำเร็จ</p>`;
+          return;
+        }
+
+        // ✅ API ของคุณส่ง list มาใน tickets
+        const rows = response.data.tickets || [];
+
+        // ✅ filter เฉพาะ assigned_to เท่ากับ user id
+        const myTickets = rows.filter(t =>
+          Number(t.assigned_to) === Number(currentUser.id)
+        );
+
+        window.allTicketsData = myTickets;
+        displayTickets(myTickets);
+
+      } catch (error) {
+        console.error('Error loading tickets:', error);
+        document.getElementById('tickets-table').innerHTML = `
+          <p class="text-red-600">เกิดข้อผิดพลาดในการโหลดข้อมูล Tickets</p>
+        `;
+      }
+    }
+
+    // =========================
+    // Display tickets (FIX: field names match API)
+    // API fields:
+    // - problem_description, urgency, assigned_technician, reporter_name/customer_name
+    // =========================
+    function displayTickets(tickets) {
+      const ticketsTable = document.getElementById('tickets-table');
+
+      if (!tickets || tickets.length === 0) {
+        ticketsTable.innerHTML = `
+          <div class="text-center py-12">
+            <i class="fas fa-search text-5xl text-gray-300 mb-4"></i>
+            <p class="text-gray-600 text-lg font-semibold">ไม่พบ Tickets ของคุณ</p>
+            <p class="text-gray-500 text-sm mt-2">ยังไม่มีงานถูกมอบหมาย หรือกรองแล้วไม่พบข้อมูล</p>
+          </div>
+        `;
+        return;
+      }
+
+      const urgencyColors = {
+        urgent: 'bg-red-100 text-red-800',
+        high: 'bg-orange-100 text-orange-800',
+        normal: 'bg-yellow-100 text-yellow-800',
+        medium: 'bg-yellow-100 text-yellow-800',
+        low: 'bg-green-100 text-green-800'
+      };
+
+      const statusColors = {
+        new: 'bg-blue-100 text-blue-800',
+        admin_review: 'bg-purple-100 text-purple-800',
+        assigned: 'bg-indigo-100 text-indigo-800',
+        in_progress: 'bg-orange-100 text-orange-800',
+        waiting_spare_part: 'bg-yellow-100 text-yellow-800',
+        repaired: 'bg-teal-100 text-teal-800',
+        delivering: 'bg-cyan-100 text-cyan-800',
+        completed: 'bg-green-100 text-green-800',
+        survey_sent: 'bg-lime-100 text-lime-800',
+        closed: 'bg-gray-100 text-gray-800'
+      };
+
+      let html = `
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ticket</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ลูกค้า</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">รุ่น / FG</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Serial No./Lot No.</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ปัญหา</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ความเร่งด่วน</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">สถานะ</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ช่าง</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">วันที่สร้าง</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+              ${tickets.map(ticket => {
+                const customer = ticket.customer_name || ticket.reporter_name || '-';
+                const modelFg = ticket.model_fg || '-';
+                const serial = ticket.serial_number || '-';
+                const prob = ticket.problem_description || '-';
+                const probShort = prob.length > 50 ? (prob.substring(0, 50) + '...') : prob;
+                const urg = ticket.urgency || '-';
+                const st = ticket.status || '-';
+                const stText = ticket.status_text || ticket.status || '-';
+                const tech = ticket.assigned_technician || ticket.assigned_tech_name || ticket.assigned_to || '-';
+                const created = formatDateForExcel(ticket.created_at);
+
+                return `
+                  <tr class="hover:bg-blue-50 cursor-pointer transition" onclick="viewTicket(${ticket.id})">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="font-medium text-blue-600 hover:text-blue-800">${ticket.ticket_number || '-'}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900">${customer}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900">${modelFg}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900">${serial}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                      <div class="text-sm text-gray-900">${escapeHtml(probShort)}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="px-2 py-1 text-xs font-semibold rounded ${urgencyColors[urg] || 'bg-gray-100 text-gray-800'}">
+                        ${urg}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="px-2 py-1 text-xs font-semibold rounded ${statusColors[st] || 'bg-gray-100 text-gray-800'}">
+                        ${stText}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900">${tech}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900">${created}</div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      ticketsTable.innerHTML = html;
+    }
+
+    function viewTicket(ticketId) {
+      window.location.href = `/ticket-detail.html?id=${ticketId}`;
+    }
+
+    // =========================
+    // Filter by status
+    // =========================
+    function filterByStatus(statusFilter) {
+      const allTickets = window.allTicketsData || [];
+
+      if (statusFilter === 'all') {
+        document.getElementById('tickets-title').textContent = 'รายการ Tickets ทั้งหมด';
+        document.getElementById('clear-filter').classList.add('hidden');
+        displayTickets(allTickets);
+        return;
+      }
+
+      const statusList = statusFilter.split(',');
+      const filtered = allTickets.filter(t => statusList.includes(t.status));
+
+      const statusNames = {
+        'new,assigned': 'รอดำเนินการ',
+        'in_progress,requisition,waiting_spare_part,part_ready,repaired': 'กำลังดำเนินการ',
+        'completed,closed,delivering': 'เสร็จสิ้น'
+      };
+
+      const title = statusNames[statusFilter] || statusFilter;
+      document.getElementById('tickets-title').textContent = `รายการ Tickets: ${title} (${filtered.length} รายการ)`;
+      document.getElementById('clear-filter').classList.remove('hidden');
+
+      displayTickets(filtered);
+    }
+
+    // =========================
+    // Clear filter
+    // =========================
+    function clearFilter() {
+      const allTickets = window.allTicketsData || [];
+      document.getElementById('search-input').value = '';
+      document.getElementById('tickets-title').textContent = 'รายการ Tickets ทั้งหมด';
+      document.getElementById('clear-filter').classList.add('hidden');
+      displayTickets(allTickets);
+    }
+
+    // =========================
+    // Search (FIX field names)
+    // =========================
+    function searchTickets() {
+      const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
+      const allTickets = window.allTicketsData || [];
+
+      if (!searchTerm) {
+        document.getElementById('tickets-title').textContent = 'รายการ Tickets ทั้งหมด';
+        displayTickets(allTickets);
+        return;
+      }
+
+      const filtered = allTickets.filter(ticket => {
+        const ticketNumber = (ticket.ticket_number || '').toLowerCase();
+        const customerName = (ticket.customer_name || ticket.reporter_name || '').toLowerCase();
+        const modelFg = (ticket.model_fg || '').toLowerCase();
+        const serialNumber = (ticket.serial_number || '').toLowerCase();
+        const statusText = (ticket.status_text || ticket.status || '').toLowerCase();
+        const problemType = (ticket.problem_type || '').toLowerCase();
+        const problemDesc = (ticket.problem_description || '').toLowerCase();
+
+        return ticketNumber.includes(searchTerm) ||
+               customerName.includes(searchTerm) ||
+               modelFg.includes(searchTerm) ||
+               serialNumber.includes(searchTerm) ||
+               statusText.includes(searchTerm) ||
+               problemType.includes(searchTerm) ||
+               problemDesc.includes(searchTerm);
+      });
+
+      document.getElementById('tickets-title').textContent =
+        `ผลการค้นหา "${document.getElementById('search-input').value}" (${filtered.length} รายการ)`;
+      document.getElementById('clear-filter').classList.remove('hidden');
+
+      displayTickets(filtered);
+    }
+
+    // =========================
+    // Date filter (uses created_at)
+    // =========================
+    function applyDateFilter() {
+      const dateFrom = document.getElementById('date-from').value;
+      const dateTo = document.getElementById('date-to').value;
+      const allTickets = window.allTicketsData || [];
+
+      if (!dateFrom && !dateTo) {
+        displayTickets(allTickets);
+        return;
+      }
+
+      const filtered = allTickets.filter(ticket => {
+        if (!ticket.created_at) return false;
+        const ticketDate = new Date(ticket.created_at).toISOString().split('T')[0];
+
+        if (dateFrom && dateTo) return ticketDate >= dateFrom && ticketDate <= dateTo;
+        if (dateFrom) return ticketDate >= dateFrom;
+        if (dateTo) return ticketDate <= dateTo;
+        return true;
+      });
+
+      document.getElementById('tickets-title').textContent =
+        `รายการ Tickets ที่กรองตามวันที่ (${filtered.length} รายการ)`;
+      document.getElementById('clear-filter').classList.remove('hidden');
+
+      displayTickets(filtered);
+    }
+
+    function clearDateFilter() {
+      document.getElementById('date-from').value = '';
+      document.getElementById('date-to').value = '';
+      const allTickets = window.allTicketsData || [];
+      document.getElementById('tickets-title').textContent = 'รายการ Tickets ทั้งหมด';
+      displayTickets(allTickets);
+    }
+
+    // =========================
+    // Export Excel (FIX field names)
+    // =========================
+    function exportToExcel() {
+      const allTickets = window.allTicketsData || [];
+
+      if (allTickets.length === 0) {
+        alert('ไม่มีข้อมูลสำหรับ Export');
+        return;
+      }
+
+      const dateFrom = document.getElementById('date-from').value;
+      const dateTo = document.getElementById('date-to').value;
+
+      let ticketsToExport = allTickets;
+
+      if (dateFrom || dateTo) {
+        ticketsToExport = allTickets.filter(ticket => {
+          if (!ticket.created_at) return false;
+          const ticketDate = new Date(ticket.created_at).toISOString().split('T')[0];
+
+          if (dateFrom && dateTo) return ticketDate >= dateFrom && ticketDate <= dateTo;
+          if (dateFrom) return ticketDate >= dateFrom;
+          if (dateTo) return ticketDate <= dateTo;
+          return true;
+        });
+      }
+
+      const excelData = [];
+
+      excelData.push([
+        'Ticket Number',
+        'ลูกค้า',
+        'รุ่น/FG',
+        'Serial No.',
+        'ประเภทปัญหา',
+        'รายละเอียดปัญหา',
+        'ความเร่งด่วน',
+        'สถานะ',
+        'ช่าง',
+        'วันที่สร้าง'
+      ]);
+
+      ticketsToExport.forEach(ticket => {
+        excelData.push([
+          ticket.ticket_number || '-',
+          ticket.customer_name || ticket.reporter_name || '-',
+          ticket.model_fg || '-',
+          ticket.serial_number || '-',
+          ticket.problem_type || '-',
+          ticket.problem_description || '-',
+          ticket.urgency || '-',
+          ticket.status_text || ticket.status || '-',
+          ticket.assigned_technician || ticket.assigned_to || '-',
+          formatDateForExcel(ticket.created_at)
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(excelData);
+
+      ws['!cols'] = [
+        { wch: 18 }, // Ticket
+        { wch: 20 }, // ลูกค้า
+        { wch: 16 }, // FG
+        { wch: 16 }, // Serial
+        { wch: 14 }, // type
+        { wch: 50 }, // desc
+        { wch: 12 }, // urgency
+        { wch: 14 }, // status
+        { wch: 18 }, // tech
+        { wch: 18 }  // created
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, 'MyTickets');
+
+      const today = new Date().toISOString().split('T')[0];
+      const filename = `MyTickets_${today}.xlsx`;
+
+      XLSX.writeFile(wb, filename);
+
+      alert(`ส่งออกข้อมูลเรียบร้อยแล้ว!\nไฟล์: ${filename}\nจำนวน: ${ticketsToExport.length} รายการ`);
+    }
+
+    // =========================
+    // Utils
+    // =========================
+    function formatDateForExcel(dateString) {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // =========================
+    // Init
+    // =========================
+    window.addEventListener('DOMContentLoaded', () => {
+      // init nav
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+
+      if (checkAuth()) {
+        loadDashboard();
+        loadTickets();
+      }
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

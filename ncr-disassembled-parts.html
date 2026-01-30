@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <script src="/js/url-helpers.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายการอะไหล่ถอดจากสินค้าอื่น - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto p-6 mt-8">
+    <!-- Page Header -->
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-gray-800">
+        <i class="fas fa-tools text-pink-600 mr-3"></i>
+        รายการอะไหล่ถอดจากสินค้าอื่น (NCR Records)
+      </h1>
+      <p class="text-gray-600 mt-2">ใบเบิกที่มีอะไหล่ถอดจากสินค้าอื่น และสถานะการดำเนินการ NCR</p>
+      
+      <!-- Info Alert -->
+      <div class="mt-4 bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+        <div class="flex items-start">
+          <div class="flex-shrink-0">
+            <i class="fas fa-info-circle text-blue-500 text-xl mt-1"></i>
+          </div>
+          <div class="ml-3">
+            <h3 class="text-sm font-semibold text-blue-800">หมายเหตุ: การแสดงข้อมูล</h3>
+            <div class="mt-2 text-sm text-blue-700">
+              <ul class="list-disc list-inside space-y-1">
+                <li>แสดงเฉพาะใบเบิกที่มีอะไหล่ <strong>ประเภทถอดจากสินค้าอื่น</strong></li>
+                <li>ข้อมูลจะแสดงหลังจากคลัง (Warehouse) บันทึกรายละเอียดอะไหล่แล้ว</li>
+                <li>กดปุ่ม <span class="inline-flex items-center px-2 py-0.5 bg-orange-100 text-orange-800 rounded text-xs font-semibold"><i class="fas fa-edit mr-1"></i>บันทึกรายละเอียดอะไหล่</span> ในหน้าใบเบิกเพื่อระบุประเภท</li>
+                <li><strong class="text-purple-700">คลิก NCR Number</strong> เพื่อดูรายละเอียดและแก้ไขข้อมูล NCR</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">รอส่ง NCR</p>
+            <p class="text-3xl font-bold text-orange-600" id="stat-pending">0</p>
+          </div>
+          <div class="bg-orange-100 p-4 rounded-full">
+            <i class="fas fa-clock text-orange-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">รายการทั้งหมด</p>
+            <p class="text-3xl font-bold text-blue-600" id="stat-total">0</p>
+          </div>
+          <div class="bg-blue-100 p-4 rounded-full">
+            <i class="fas fa-list text-blue-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">NCR เสร็จสิ้น</p>
+            <p class="text-3xl font-bold text-green-600" id="stat-completed">0</p>
+          </div>
+          <div class="bg-green-100 p-4 rounded-full">
+            <i class="fas fa-check-circle text-green-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            <i class="fas fa-search mr-2"></i>ค้นหา
+          </label>
+          <input 
+            type="text" 
+            id="search-input" 
+            placeholder="เลขที่ใบเบิก, Ticket, NCR Number..."
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            <i class="fas fa-filter mr-2"></i>สถานะ NCR
+          </label>
+          <select 
+            id="status-filter"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          >
+            <option value="">ทั้งหมด</option>
+            <option value="no_ncr">ยังไม่ส่ง NCR</option>
+            <option value="accounting_pending">รอบัญชี</option>
+            <option value="completed">เสร็จสิ้น</option>
+            <option value="cancelled">ยกเลิก</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button 
+            onclick="loadData()"
+            class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg transition w-full"
+          >
+            <i class="fas fa-sync mr-2"></i>รีเฟรช
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">เลขที่ใบเบิก</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Ticket</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">ช่างผู้เบิก</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">อะไหล่ถอด</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">NCR Number</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">วันที่เบิก</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">สถานะ NCR</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase">การดำเนินการ</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr>
+              <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                <p>กำลังโหลดข้อมูล...</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination" class="mt-6 flex justify-center"></div>
+  </div>
+
+  <!-- Details Modal -->
+  <div id="details-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-pink-500 to-purple-600 p-6">
+        <div class="flex justify-between items-center">
+          <div>
+            <h3 class="text-2xl font-bold text-white">
+              <i class="fas fa-tools mr-2"></i>รายละเอียดอะไหล่ถอด
+            </h3>
+            <p class="text-pink-100 mt-1" id="modal-requisition-number">-</p>
+          </div>
+          <button onclick="closeModal()" class="text-white hover:text-gray-200 transition">
+            <i class="fas fa-times text-2xl"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+        <!-- Requisition Info -->
+        <div class="bg-gray-50 rounded-lg p-4 mb-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <p class="text-xs text-gray-600">เลขที่ใบเบิก</p>
+              <p class="font-semibold text-gray-800" id="modal-req-number">-</p>
+            </div>
+            <div>
+              <p class="text-xs text-gray-600">Ticket</p>
+              <p class="font-semibold text-gray-800" id="modal-ticket">-</p>
+            </div>
+            <div>
+              <p class="text-xs text-gray-600">ช่างผู้เบิก</p>
+              <p class="font-semibold text-gray-800" id="modal-technician">-</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disassembled Parts List -->
+        <div>
+          <h4 class="text-lg font-bold text-gray-800 mb-4">
+            <i class="fas fa-list-ul mr-2 text-pink-600"></i>
+            รายการอะไหล่ถอด
+          </h4>
+          <div id="modal-parts-list" class="space-y-3">
+            <div class="text-center py-8">
+              <i class="fas fa-spinner fa-spin text-2xl text-gray-400"></i>
+              <p class="text-gray-600 mt-2">กำลังโหลดข้อมูล...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- NCR Notes (for editing/adding) -->
+        <div class="mt-6">
+          <label class="block text-sm font-bold text-gray-800 mb-2">
+            <i class="fas fa-comment-dots mr-2 text-purple-600"></i>
+            หมายเหตุ NCR
+          </label>
+          <textarea 
+            id="modal-ncr-notes" 
+            rows="3" 
+            class="w-full border-2 border-gray-300 rounded-lg p-3 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition"
+            placeholder="เพิ่มหมายเหตุหรือข้อมูลเพิ่มเติมสำหรับบัญชี..."></textarea>
+        </div>
+      </div>
+
+      <!-- NCR Link (shown when NCR exists) -->
+      <div id="ncr-link-container" style="display: none;" class="px-6 pb-4"></div>
+
+      <!-- Modal Footer -->
+      <div class="bg-gray-50 px-6 py-4 flex justify-between items-center gap-3">
+        <div class="flex gap-3">
+          <button 
+            id="send-to-accounting-btn"
+            onclick="sendToAccounting()"
+            class="bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700 text-white px-6 py-2 rounded-lg transition font-semibold shadow-md">
+            <i class="fas fa-paper-plane mr-2"></i>บันทึก NCR
+          </button>
+        </div>
+        <button onclick="closeModal()" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition">
+          <i class="fas fa-times mr-2"></i>ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentPage = 1;
+    let allData = [];
+    let currentRequisitionId = null; // For modal operations
+
+    // Auth
+    async function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      
+      if (!token || !user?.email) {
+        await Swal.fire('กรุณาเข้าสู่ระบบก่อน', '', 'info');
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // Format date
+    function formatDate(dateString) {
+      if (!dateString) return '-';
+      const d = new Date(dateString);
+      return d.toLocaleDateString('th-TH', { 
+        year:'numeric', month:'short', day:'numeric' 
+      });
+    }
+
+    // Load data with NCR information
+    async function loadData() {
+      try {
+        // Load requisitions and NCRs in parallel
+        const [reqResponse, ncrResponse] = await Promise.all([
+          axios.get(`${API_URL}/requisitions/disassembled`),
+          axios.get(`${API_URL}/ncr-management`)
+        ]);
+        
+        if (!reqResponse.data?.success) {
+          throw new Error(reqResponse.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+        }
+
+        allData = reqResponse.data.data || [];
+        
+        // Map NCR data to requisitions
+        if (ncrResponse.data?.success && ncrResponse.data?.data) {
+          const ncrMap = {};
+          ncrResponse.data.data.forEach(ncr => {
+            if (ncr.requisition_id) {
+              ncrMap[ncr.requisition_id] = ncr;
+            }
+          });
+          
+          // Attach NCR data to each requisition
+          allData = allData.map(req => ({
+            ...req,
+            ncr: ncrMap[req.id] || null
+          }));
+        }
+        
+        // Update stats
+        updateStats();
+        
+        // Apply filters
+        applyFilters();
+        
+      } catch (error) {
+        console.error('Load error:', error);
+        Swal.fire('ข้อผิดพลาด!', error.response?.data?.message || error.message, 'error');
+        
+        // Show empty state
+        document.getElementById('table-body').innerHTML = `
+          <tr>
+            <td colspan="8" class="px-4 py-8 text-center text-red-500">
+              <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+              <p>ไม่สามารถโหลดข้อมูลได้</p>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // Update stats
+    function updateStats() {
+      const noNCR = allData.filter(r => !r.ncr).length;
+      const completedNCR = allData.filter(r => r.ncr && r.ncr.status === 'completed').length;
+      
+      document.getElementById('stat-pending').textContent = noNCR;
+      document.getElementById('stat-total').textContent = allData.length;
+      document.getElementById('stat-completed').textContent = completedNCR;
+    }
+
+    // Apply filters
+    function applyFilters() {
+      const search = document.getElementById('search-input').value.toLowerCase();
+      const statusFilter = document.getElementById('status-filter').value;
+
+      let filtered = allData;
+
+      // Search filter
+      if (search) {
+        filtered = filtered.filter(r => 
+          (r.requisition_number?.toLowerCase().includes(search)) ||
+          (r.ticket_number?.toLowerCase().includes(search)) ||
+          (r.technician_name?.toLowerCase().includes(search)) ||
+          (r.ncr?.ncr_no?.toLowerCase().includes(search)) ||
+          (r.ncr?.ncr_number?.toLowerCase().includes(search))
+        );
+      }
+
+      // Status filter
+      if (statusFilter) {
+        if (statusFilter === 'no_ncr') {
+          filtered = filtered.filter(r => !r.ncr);
+        } else {
+          filtered = filtered.filter(r => r.ncr && r.ncr.status === statusFilter);
+        }
+      }
+
+      renderTable(filtered);
+    }
+
+    // Render table
+    function renderTable(data) {
+      const tbody = document.getElementById('table-body');
+      
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="px-4 py-12 text-center">
+              <div class="flex flex-col items-center justify-center space-y-4">
+                <i class="fas fa-inbox text-6xl text-gray-300"></i>
+                <div>
+                  <p class="text-gray-700 font-semibold text-lg mb-2">ไม่พบข้อมูลรายการอะไหล่ถอด</p>
+                  <p class="text-gray-500 text-sm mb-4">ยังไม่มีใบเบิกที่บันทึกอะไหล่ประเภท "ถอดจากสินค้าอื่น"</p>
+                  <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 max-w-md mx-auto">
+                    <p class="text-yellow-800 text-sm">
+                      <i class="fas fa-lightbulb text-yellow-600 mr-2"></i>
+                      <strong>วิธีเพิ่มข้อมูล:</strong> ไปที่หน้าใบเบิก → คลิกปุ่ม 
+                      <span class="inline-flex items-center px-2 py-0.5 bg-orange-100 text-orange-800 rounded text-xs font-semibold mx-1">
+                        <i class="fas fa-edit mr-1"></i>บันทึกรายละเอียดอะไหล่
+                      </span>
+                      → เลือก "ถอดจากสินค้าอื่น"
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = data.map(item => {
+        const hasNCR = item.ncr && (item.ncr.ncr_no || item.ncr.ncr_number);
+        const ncrStatusConfig = {
+          'accounting_pending': { color: 'bg-yellow-100 text-yellow-800', label: 'รอบัญชี', icon: 'fa-clock' },
+          'submitted': { color: 'bg-blue-100 text-blue-800', label: 'ส่งแล้ว', icon: 'fa-paper-plane' },
+          'completed': { color: 'bg-green-100 text-green-800', label: 'เสร็จสิ้น', icon: 'fa-check-circle' },
+          'cancelled': { color: 'bg-red-100 text-red-800', label: 'ยกเลิก', icon: 'fa-times-circle' }
+        };
+        const ncrStatus = hasNCR ? (ncrStatusConfig[item.ncr.status] || { color: 'bg-gray-100 text-gray-800', label: item.ncr.status, icon: 'fa-info-circle' }) : null;
+        
+        // Safely prepare NCR data for onclick handler
+        const ncrId = hasNCR && item.ncr ? item.ncr.id : null;
+        const ncrNumber = hasNCR && item.ncr ? (item.ncr.ncr_no || item.ncr.ncr_number || 'N/A') : 'N/A';
+        
+        // Escape single quotes in strings for onclick attribute
+        const escapeQuotes = (str) => String(str || '').replace(/'/g, "\\'");
+        
+        return `
+          <tr class="border-t hover:bg-gray-50">
+            <td class="px-4 py-3">
+              <a href="/requisition-detail.html?id=${item.id}" 
+                 class="text-purple-600 hover:underline font-semibold">
+                ${item.requisition_number}
+              </a>
+            </td>
+            <td class="px-4 py-3">
+              <a href="/ticket-detail.html?id=${item.ticket_id}" 
+                 class="text-blue-600 hover:underline">
+                ${item.ticket_number || '-'}
+              </a>
+            </td>
+            <td class="px-4 py-3">${item.technician_name || '-'}</td>
+            <td class="px-4 py-3 text-center">
+              <span class="inline-block px-3 py-1 bg-pink-100 text-pink-800 rounded-full text-sm font-semibold">
+                ${item.disassembled_count} รายการ
+              </span>
+            </td>
+            <td class="px-4 py-3">
+              ${hasNCR ? `
+                <a href="javascript:void(0)" onclick="openNCRModal(${ncrId})" class="text-indigo-600 hover:underline font-semibold flex items-center">
+                  <i class="fas fa-file-alt mr-1"></i>
+                  ${ncrNumber}
+                </a>
+              ` : `
+                <span class="text-gray-400 text-sm italic flex items-center">
+                  <i class="fas fa-minus-circle mr-1"></i>
+                  ยังไม่มี NCR
+                </span>
+              `}
+            </td>
+            <td class="px-4 py-3">${formatDate(item.requisition_date)}</td>
+            <td class="px-4 py-3">
+              ${hasNCR ? `
+                <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full ${ncrStatus.color}">
+                  <i class="fas ${ncrStatus.icon} mr-1"></i>${ncrStatus.label}
+                </span>
+              ` : `
+                <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">
+                  <i class="fas fa-hourglass-half mr-1"></i>ยังไม่ส่ง
+                </span>
+              `}
+            </td>
+            <td class="px-4 py-3 text-center">
+              <button 
+                onclick="openDetailsModal(${item.id}, '${escapeQuotes(item.requisition_number)}', '${escapeQuotes(item.ticket_number || '-')}', '${escapeQuotes(item.technician_name || '-')}', ${hasNCR ? 'true' : 'false'}, ${ncrId !== null ? ncrId : 'null'}, '${escapeQuotes(ncrNumber || 'N/A')}')"
+                class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm transition inline-block">
+                <i class="fas fa-eye mr-2"></i>ดูรายละเอียด
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Init
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (!await checkAuth()) return;
+
+      // Event listeners
+      document.getElementById('search-input').addEventListener('input', applyFilters);
+      document.getElementById('status-filter').addEventListener('change', applyFilters);
+
+      // Load data
+      await loadData();
+    });
+
+    // ========== MODAL FUNCTIONS ==========
+
+    // Open details modal
+    async function openDetailsModal(requisitionId, reqNumber, ticketNumber, technicianName, hasNCR, ncrId, ncrNumber) {
+      // Store current requisition ID and NCR info
+      currentRequisitionId = requisitionId;
+      
+      // Show modal
+      document.getElementById('details-modal').classList.remove('hidden');
+      
+      // Set header info
+      document.getElementById('modal-requisition-number').textContent = reqNumber;
+      document.getElementById('modal-req-number').textContent = reqNumber;
+      document.getElementById('modal-ticket').textContent = ticketNumber;
+      document.getElementById('modal-technician').textContent = technicianName;
+      
+      // Handle buttons based on NCR existence
+      const sendBtn = document.getElementById('send-to-accounting-btn');
+      const ncrLinkContainer = document.getElementById('ncr-link-container');
+      
+      if (hasNCR && ncrId) {
+        // Has NCR - hide Send button and show NCR link
+        sendBtn.style.display = 'none';
+        
+        ncrLinkContainer.style.display = 'block';
+        ncrLinkContainer.innerHTML = `
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+            <p class="text-sm text-gray-700">
+              <i class="fas fa-file-alt text-blue-600 mr-2"></i>
+              <strong>NCR Number:</strong> 
+              <a href="javascript:void(0)" onclick="openNCRModal(${ncrId})" 
+                 class="text-blue-600 hover:text-blue-800 font-semibold underline ml-1">
+                ${ncrNumber}
+              </a>
+            </p>
+          </div>
+        `;
+      } else {
+        // No NCR - show Send button
+        sendBtn.style.display = 'inline-flex';
+        ncrLinkContainer.style.display = 'none';
+      }
+      
+      // Load disassembled parts
+      await loadDisassembledParts(requisitionId);
+    }
+
+    // Close modal
+    function closeModal() {
+      document.getElementById('details-modal').classList.add('hidden');
+      currentRequisitionId = null;
+    }
+
+    // Load disassembled parts for specific requisition
+    async function loadDisassembledParts(requisitionId) {
+      const container = document.getElementById('modal-parts-list');
+      
+      try {
+        // Show loading
+        container.innerHTML = `
+          <div class="text-center py-8">
+            <i class="fas fa-spinner fa-spin text-2xl text-gray-400"></i>
+            <p class="text-gray-600 mt-2">กำลังโหลดข้อมูล...</p>
+          </div>
+        `;
+
+        // Call API to get warehouse_details for this requisition
+        const response = await axios.get(`${API_URL}/requisitions/${requisitionId}/warehouse-details`);
+        
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || 'ไม่สามารถโหลดข้อมูลได้');
+        }
+
+        const parts = response.data.data || [];
+        
+        // Filter only disassembled parts
+        const disassembledParts = parts.filter(p => p.source_type === 'disassembled');
+
+        if (disassembledParts.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-8">
+              <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
+              <p class="text-gray-600">ไม่พบข้อมูลอะไหล่ถอด</p>
+            </div>
+          `;
+          return;
+        }
+
+        // Render parts list
+        container.innerHTML = disassembledParts.map((part, index) => `
+          <div class="border border-pink-200 rounded-lg p-5 bg-pink-50 hover:shadow-md transition">
+            <!-- Part Header -->
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-pink-200">
+              <h5 class="font-bold text-gray-800 text-lg">
+                ${index + 1}. ${part.part_name || 'ไม่ระบุชื่อ'}
+              </h5>
+              <span class="inline-flex items-center px-3 py-1 bg-pink-600 text-white rounded-full text-xs font-semibold">
+                <i class="fas fa-tools mr-1"></i>ถอด
+              </span>
+            </div>
+
+            <!-- Part Details -->
+            <div class="mb-4">
+              <p class="text-sm text-gray-600">
+                รหัสอะไหล่: <span class="font-semibold text-gray-800">${part.part_number || '-'}</span>
+              </p>
+            </div>
+
+            <!-- Images Section - Side by side -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <!-- Part Image -->
+              <div>
+                <p class="text-xs text-gray-600 mb-2 flex items-center">
+                  <i class="fas fa-cube mr-1 text-pink-600"></i>
+                  <strong>รูปอะไหล่ที่ถอด:</strong>
+                </p>
+                ${part.part_image_url ? `
+                  <a href="${part.part_image_url}" target="_blank">
+                    <img src="${part.part_image_url}" alt="Part Image" 
+                         class="w-full h-48 object-contain rounded-lg border-2 border-pink-300 bg-white cursor-pointer hover:border-pink-500 transition" />
+                  </a>
+                ` : `
+                  <div class="w-full h-48 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-200">
+                    <div class="text-center">
+                      <i class="fas fa-image text-gray-300 text-4xl mb-2"></i>
+                      <p class="text-gray-400 text-sm">ไม่มีรูปอะไหล่</p>
+                    </div>
+                  </div>
+                `}
+              </div>
+
+              <!-- Product Image (where disassembled from) -->
+              <div>
+                <p class="text-xs text-gray-600 mb-2 flex items-center">
+                  <i class="fas fa-box-open mr-1 text-purple-600"></i>
+                  <strong>รูปสินค้าที่ถูกถอด:</strong>
+                </p>
+                ${part.product_image_url ? `
+                  <a href="${part.product_image_url}" target="_blank">
+                    <img src="${part.product_image_url}" alt="Product Image" 
+                         class="w-full h-48 object-contain rounded-lg border-2 border-purple-300 bg-white cursor-pointer hover:border-purple-500 transition" />
+                  </a>
+                ` : `
+                  <div class="w-full h-48 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-200">
+                    <div class="text-center">
+                      <i class="fas fa-box text-gray-300 text-4xl mb-2"></i>
+                      <p class="text-gray-400 text-sm">ไม่มีรูปสินค้า</p>
+                    </div>
+                  </div>
+                `}
+              </div>
+            </div>
+
+            <!-- Notes -->
+            ${part.notes ? `
+              <div class="mt-3 bg-yellow-50 border-l-4 border-yellow-400 rounded p-3">
+                <p class="text-xs text-yellow-800 font-semibold mb-1">
+                  <i class="fas fa-sticky-note mr-1"></i>หมายเหตุ:
+                </p>
+                <p class="text-sm text-gray-700">${part.notes}</p>
+              </div>
+            ` : ''}
+
+            <!-- Created Date -->
+            <div class="mt-3 text-xs text-gray-500 flex items-center">
+              <i class="fas fa-clock mr-1"></i>
+              บันทึกเมื่อ: ${part.created_at ? new Date(part.created_at).toLocaleString('th-TH') : '-'}
+            </div>
+          </div>
+        `).join('');
+
+      } catch (error) {
+        console.error('Load parts error:', error);
+        container.innerHTML = `
+          <div class="text-center py-8">
+            <i class="fas fa-exclamation-triangle text-4xl text-red-400 mb-3"></i>
+            <p class="text-red-600">ไม่สามารถโหลดข้อมูลได้</p>
+            <p class="text-sm text-gray-600 mt-2">${error.response?.data?.message || error.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    // Close modal on ESC key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // ========== SEND TO ACCOUNTING ==========
+
+    async function sendToAccounting() {
+      if (!currentRequisitionId) {
+        await Swal.fire('ข้อผิดพลาด!', 'ไม่พบเลขที่ใบเบิก', 'error');
+        return;
+      }
+
+      // Confirm dialog
+      const result = await Swal.fire({
+        title: 'ยืนยันการส่งให้บัญชี?',
+        html: `
+          <p class="mb-3">ระบบจะทำการ:</p>
+          <ul class="text-left text-sm space-y-2">
+            <li><i class="fas fa-check text-green-600 mr-2"></i>สร้างเอกสาร NCR</li>
+            <li><i class="fas fa-check text-green-600 mr-2"></i>เปลี่ยนสถานะ Ticket → <strong>new_ncr</strong></li>
+            <li><i class="fas fa-check text-green-600 mr-2"></i>ส่งงานให้ฝ่ายบัญชี</li>
+          </ul>
+          <p class="mt-3 text-sm text-red-600"><strong>⚠️ หมายเหตุ:</strong> 1 ใบเบิกสามารถส่ง NCR ได้เพียง 1 ครั้งเท่านั้น</p>
+          <p class="mt-2 text-sm text-gray-600">คุณต้องการดำเนินการต่อหรือไม่?</p>
+        `,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-paper-plane mr-2"></i>ยืนยัน ส่งให้บัญชี',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#6b7280'
+      });
+
+      if (!result.isConfirmed) return;
+
+      try {
+        // Show loading
+        Swal.fire({
+          title: 'กำลังดำเนินการ...',
+          html: '<i class="fas fa-spinner fa-spin text-3xl text-blue-600"></i>',
+          showConfirmButton: false,
+          allowOutsideClick: false
+        });
+
+        // Get notes from textarea
+        const notes = document.getElementById('modal-ncr-notes').value.trim();
+
+        // Call API with notes
+        const response = await axios.post(`${API_URL}/requisitions/${currentRequisitionId}/send-to-accounting`, {
+          notes: notes || null
+        });
+
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || 'ส่งให้บัญชีไม่สำเร็จ');
+        }
+
+        // Success
+        await Swal.fire({
+          icon: 'success',
+          title: 'ส่งให้บัญชีสำเร็จ!',
+          html: `
+            <p class="mb-2">✅ สร้างเอกสาร NCR แล้ว</p>
+            <p class="mb-2">✅ เปลี่ยนสถานะ Ticket → new_ncr</p>
+            <p class="mb-2">✅ ส่งงานให้ฝ่ายบัญชีแล้ว</p>
+            ${response.data.ncr_no ? `<p class="mt-3 text-sm text-gray-600">เลข NCR: <strong class="text-indigo-600">${response.data.ncr_no}</strong></p>` : ''}
+          `,
+          timer: 3000,
+          timerProgressBar: true
+        });
+
+        // Close modal and reload
+        closeModal();
+        await loadData();
+
+      } catch (error) {
+        console.error('Send to accounting error:', error);
+        await Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด!',
+          text: error.response?.data?.message || error.message,
+          footer: '<small>กรุณาติดต่อผู้ดูแลระบบ หรือลองใหม่อีกครั้ง</small>'
+        });
+      }
+    }
+
+    // ========== NCR MODAL (VIEW/EDIT) ==========
+
+    // Select NCR status button
+    function selectStatus(status) {
+      // Update hidden input
+      document.getElementById('ncr-status').value = status;
+      
+      // Update button styles
+      const buttons = document.querySelectorAll('#ncr-status-buttons button');
+      buttons.forEach(btn => {
+        const btnStatus = btn.dataset.status;
+        if (btnStatus === status) {
+          // Selected button - colored and disabled
+          btn.disabled = true;
+          btn.classList.remove('bg-gray-200', 'text-gray-700', 'hover:bg-yellow-100', 'hover:text-yellow-700', 'hover:bg-green-100', 'hover:text-green-700', 'hover:bg-red-100', 'hover:text-red-700');
+          
+          if (status === 'accounting_pending') {
+            btn.classList.add('bg-yellow-500', 'text-white', 'cursor-not-allowed');
+          } else if (status === 'completed') {
+            btn.classList.add('bg-green-600', 'text-white', 'cursor-not-allowed');
+          } else if (status === 'cancelled') {
+            btn.classList.add('bg-red-600', 'text-white', 'cursor-not-allowed');
+          }
+        } else {
+          // Unselected button - gray and enabled
+          btn.disabled = false;
+          btn.classList.remove('bg-yellow-500', 'bg-green-600', 'bg-red-600', 'text-white', 'cursor-not-allowed');
+          btn.classList.add('bg-gray-200', 'text-gray-700');
+          
+          if (btnStatus === 'accounting_pending') {
+            btn.classList.add('hover:bg-yellow-100', 'hover:text-yellow-700');
+          } else if (btnStatus === 'completed') {
+            btn.classList.add('hover:bg-green-100', 'hover:text-green-700');
+          } else if (btnStatus === 'cancelled') {
+            btn.classList.add('hover:bg-red-100', 'hover:text-red-700');
+          }
+        }
+      });
+    }
+
+    async function openNCRModal(ncrId) {
+      try {
+        // Load NCR data and logs in parallel
+        const [ncrResponse, logsResponse] = await Promise.all([
+          axios.get(`${API_URL}/ncr-management/${ncrId}`),
+          axios.get(`${API_URL}/ncr-management/${ncrId}/logs`)
+        ]);
+        
+        if (!ncrResponse.data?.success) {
+          throw new Error('ไม่สามารถโหลดข้อมูล NCR ได้');
+        }
+
+        const ncr = ncrResponse.data.data;
+        const logs = logsResponse.data?.data || [];
+        
+        // Status labels
+        const ncrStatusLabels = {
+          'accounting_pending': '🟡 รอบัญชี',
+          'submitted': '🔵 ส่งแล้ว',
+          'completed': '🟢 เสร็จสิ้น',
+          'cancelled': '🔴 ยกเลิก'
+        };
+
+        const extractedParts = Array.isArray(ncr.extracted_parts) ? ncr.extracted_parts : [];
+        const donorTypeLabels = {
+          'grade_b': 'Grade B',
+          'scrap': 'Scrap',
+          'faulty': 'สินค้าชำรุด'
+        };
+        
+        // Check user role - only accounting role can edit
+        const userRole = JSON.parse(localStorage.getItem('user') || '{}').role || '';
+        const canEdit = userRole === 'accounting';
+        
+        const result = await Swal.fire({
+          title: `<i class="fas fa-file-alt"></i> ${ncr.ncr_no || ncr.ncr_number}`,
+          html: `
+            <div class="text-left" style="max-height: 70vh; overflow-y: auto;">
+              <!-- NCR Header Info -->
+              <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg mb-4 border border-blue-200">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <p class="text-xs text-gray-600">📋 Ticket Number</p>
+                    <p class="text-sm font-semibold text-blue-700">${ncr.ticket_number || '-'}</p>
+                  </div>
+                  <div>
+                    <p class="text-xs text-gray-600">📦 เลขที่ใบเบิก</p>
+                    <p class="text-sm font-semibold text-blue-700">${ncr.requisition_number || '-'}</p>
+                  </div>
+                  <div>
+                    <p class="text-xs text-gray-600">👤 สร้างโดย</p>
+                    <p class="text-sm font-semibold">${ncr.created_by_name || '-'}</p>
+                  </div>
+                  <div>
+                    <p class="text-xs text-gray-600">📅 วันที่สร้าง</p>
+                    <p class="text-sm font-semibold">${ncr.created_at ? new Date(ncr.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-'}</p>
+                  </div>
+                  ${ncr.donor_type ? `
+                  <div class="col-span-2">
+                    <p class="text-xs text-gray-600">📊 ประเภท Donor</p>
+                    <p class="text-sm font-semibold text-purple-700">${donorTypeLabels[ncr.donor_type] || ncr.donor_type}</p>
+                  </div>
+                  ` : ''}
+                  ${ncr.reason ? `
+                  <div class="col-span-2">
+                    <p class="text-xs text-gray-600">💡 เหตุผล</p>
+                    <p class="text-sm text-gray-700">${ncr.reason}</p>
+                  </div>
+                  ` : ''}
+                </div>
+              </div>
+              
+              <!-- Extracted Parts Section -->
+              <div class="mb-4">
+                <p class="text-sm font-bold mb-3 text-gray-800 flex items-center">
+                  <i class="fas fa-tools mr-2 text-pink-600"></i>
+                  อะไหล่ที่ถอด (${extractedParts.length} รายการ)
+                </p>
+                <div class="space-y-3">
+                  ${extractedParts.map((part, i) => `
+                    <div class="bg-white border-2 border-pink-200 rounded-lg p-3 hover:shadow-md transition">
+                      <!-- Part Header -->
+                      <div class="flex justify-between items-start mb-2">
+                        <div class="flex-1">
+                          <p class="text-sm font-bold text-gray-800">${i + 1}. ${part.part_name || 'ไม่ระบุชื่อ'}</p>
+                          <p class="text-xs text-gray-600">รหัสอะไหล่: <span class="font-mono font-semibold">${part.part_number || '-'}</span></p>
+                          <p class="text-xs text-blue-600">จำนวน: <span class="font-bold">${part.qty || 1}</span> ชิ้น</p>
+                        </div>
+                      </div>
+                      
+                      <!-- Images -->
+                      ${part.part_image || part.product_image ? `
+                      <div class="grid grid-cols-2 gap-2 mt-3">
+                        ${part.part_image ? `
+                        <div>
+                          <p class="text-xs font-semibold text-gray-700 mb-1">🔧 รูปอะไหล่</p>
+                          <img src="${part.part_image}" alt="Part Image" class="w-full h-32 object-cover rounded border border-gray-300 cursor-pointer hover:opacity-80" onclick="window.open('${part.part_image}', '_blank')">
+                        </div>
+                        ` : ''}
+                        ${part.product_image ? `
+                        <div>
+                          <p class="text-xs font-semibold text-gray-700 mb-1">📦 รูปสินค้าที่ถอด</p>
+                          <img src="${part.product_image}" alt="Product Image" class="w-full h-32 object-cover rounded border border-gray-300 cursor-pointer hover:opacity-80" onclick="window.open('${part.product_image}', '_blank')">
+                        </div>
+                        ` : ''}
+                      </div>
+                      ` : ''}
+                      
+                      <!-- Notes -->
+                      ${part.notes ? `
+                      <div class="mt-2 bg-yellow-50 border border-yellow-200 rounded p-2">
+                        <p class="text-xs text-gray-700">
+                          <i class="fas fa-comment text-yellow-600 mr-1"></i>
+                          <span class="font-semibold">หมายเหตุ:</span> ${part.notes}
+                        </p>
+                      </div>
+                      ` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              
+              <!-- Change Logs Section -->
+              ${logs.length > 0 ? `
+              <div class="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-4 mb-4">
+                <p class="text-sm font-bold mb-3 text-yellow-800">
+                  <i class="fas fa-history mr-2"></i>ประวัติการแก้ไข (${logs.length} รายการ)
+                </p>
+                <div class="max-h-48 overflow-y-auto space-y-2">
+                  ${logs.map(log => {
+                    const fieldLabels = {
+                      'status': 'สถานะ',
+                      'notes': 'บันทึกบัญชี'
+                    };
+                    const statusLabels = {
+                      'accounting_pending': 'รอบัญชี',
+                      'completed': 'เสร็จสิ้น',
+                      'cancelled': 'ยกเลิก'
+                    };
+                    const oldVal = log.field_name === 'status' ? (statusLabels[log.old_value] || log.old_value) : (log.old_value || '-');
+                    const newVal = log.field_name === 'status' ? (statusLabels[log.new_value] || log.new_value) : (log.new_value || '-');
+                    
+                    return `
+                    <div class="bg-white border border-yellow-200 rounded p-2 text-xs">
+                      <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                          <p class="font-semibold text-gray-800">
+                            <i class="fas fa-user-circle text-blue-600 mr-1"></i>${log.changed_by_name || 'ไม่ทราบชื่อ'}
+                          </p>
+                          ${log.action === 'created' ? `
+                            <p class="text-gray-700 mt-1">
+                              <i class="fas fa-plus-circle text-green-600 mr-1"></i>
+                              <strong>สร้าง NCR</strong>
+                            </p>
+                          ` : `
+                            <p class="text-gray-700 mt-1">
+                              เปลี่ยน <strong>${fieldLabels[log.field_name] || log.field_name}</strong>
+                            </p>
+                            <p class="text-gray-600">
+                              จาก: <span class="text-red-600 font-semibold">"${oldVal}"</span>
+                              <i class="fas fa-arrow-right mx-1"></i>
+                              เป็น: <span class="text-green-600 font-semibold">"${newVal}"</span>
+                            </p>
+                          `}
+                          ${log.notes ? `
+                            <p class="text-gray-600 mt-1 italic">
+                              <i class="fas fa-comment-dots mr-1"></i>${log.notes}
+                            </p>
+                          ` : ''}
+                        </div>
+                        <div class="text-right text-gray-500 text-xs">
+                          <i class="fas fa-clock mr-1"></i>
+                          ${new Date(log.changed_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}
+                        </div>
+                      </div>
+                    </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+              ` : ''}
+              
+              <!-- Accounting Section -->
+              <div class="bg-green-50 border-2 border-green-300 rounded-lg p-4">
+                <p class="text-sm font-bold mb-3 text-green-800">
+                  <i class="fas fa-calculator mr-2"></i>ข้อมูลบัญชี
+                  ${!canEdit ? '<span class="ml-2 text-xs text-red-600">(ดูอย่างเดียว)</span>' : ''}
+                </p>
+                
+                ${canEdit ? `
+                  <!-- Editable for Accounting Role -->
+                  <div class="mb-3">
+                    <label class="text-sm font-semibold text-gray-700 block mb-1">💬 บันทึกบัญชี:</label>
+                    <textarea id="ncr-notes" class="w-full border-2 border-gray-300 rounded-lg p-2 text-sm focus:border-green-500 focus:ring-2 focus:ring-green-200" rows="3" placeholder="บันทึกข้อมูลสำหรับบัญชี เช่น เพิ่มสต๊อก, ตรวจสอบ...">${ncr.notes || ''}</textarea>
+                  </div>
+                  
+                  <div>
+                    <label class="text-sm font-semibold text-gray-700 block mb-2">📊 สถานะ NCR:</label>
+                    <div class="flex gap-2" id="ncr-status-buttons">
+                      <button 
+                        type="button"
+                        data-status="accounting_pending"
+                        class="flex-1 px-4 py-2 rounded-lg font-semibold text-sm transition ${ncr.status === 'accounting_pending' ? 'bg-yellow-500 text-white cursor-not-allowed' : 'bg-gray-200 text-gray-700 hover:bg-yellow-100 hover:text-yellow-700'}"
+                        ${ncr.status === 'accounting_pending' ? 'disabled' : ''}
+                        onclick="if(this.dataset.status !== '${ncr.status}') selectStatus('accounting_pending')">
+                        🟡 รอบัญชี
+                      </button>
+                      <button 
+                        type="button"
+                        data-status="completed"
+                        class="flex-1 px-4 py-2 rounded-lg font-semibold text-sm transition ${ncr.status === 'completed' ? 'bg-green-600 text-white cursor-not-allowed' : 'bg-gray-200 text-gray-700 hover:bg-green-100 hover:text-green-700'}"
+                        ${ncr.status === 'completed' ? 'disabled' : ''}
+                        onclick="if(this.dataset.status !== '${ncr.status}') selectStatus('completed')">
+                        🟢 เสร็จสิ้น
+                      </button>
+                      <button 
+                        type="button"
+                        data-status="cancelled"
+                        class="flex-1 px-4 py-2 rounded-lg font-semibold text-sm transition ${ncr.status === 'cancelled' ? 'bg-red-600 text-white cursor-not-allowed' : 'bg-gray-200 text-gray-700 hover:bg-red-100 hover:text-red-700'}"
+                        ${ncr.status === 'cancelled' ? 'disabled' : ''}
+                        onclick="if(this.dataset.status !== '${ncr.status}') selectStatus('cancelled')">
+                        🔴 ยกเลิก
+                      </button>
+                    </div>
+                    <input type="hidden" id="ncr-status" value="${ncr.status}">
+                  </div>
+                ` : `
+                  <!-- Read-only for NCR Owner -->
+                  <div class="mb-3">
+                    <label class="text-sm font-semibold text-gray-700 block mb-1">💬 บันทึกบัญชี:</label>
+                    <div class="w-full bg-gray-100 border-2 border-gray-300 rounded-lg p-2 text-sm text-gray-700">
+                      ${ncr.notes || '<span class="text-gray-400 italic">ยังไม่มีบันทึก</span>'}
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <label class="text-sm font-semibold text-gray-700 block mb-1">📊 สถานะ NCR:</label>
+                    <div class="w-full bg-gray-100 border-2 border-gray-300 rounded-lg p-2 text-sm font-semibold">
+                      ${ncrStatusLabels[ncr.status] || ncr.status}
+                    </div>
+                  </div>
+                `}
+                
+                ${ncr.accounting_updated_at ? `
+                <div class="mt-3 text-xs text-gray-600 bg-white p-2 rounded border border-gray-200">
+                  <p><i class="fas fa-clock mr-1"></i>อัปเดตล่าสุด: ${new Date(ncr.accounting_updated_at).toLocaleString('th-TH')}</p>
+                </div>
+                ` : ''}
+              </div>
+            </div>
+          `,
+          width: 750,
+          showCancelButton: true,
+          confirmButtonText: canEdit ? '<i class="fas fa-save mr-2"></i>บันทึก' : null,
+          showConfirmButton: canEdit,
+          cancelButtonText: '<i class="fas fa-times mr-2"></i>ปิด',
+          confirmButtonColor: '#10b981',
+          cancelButtonColor: '#6b7280',
+          preConfirm: canEdit ? () => {
+            return {
+              notes: document.getElementById('ncr-notes').value,
+              status: document.getElementById('ncr-status').value
+            };
+          } : null
+        });
+
+        if (result.isConfirmed && canEdit) {
+          // Update NCR
+          await axios.put(`${API_URL}/ncr-management/${ncrId}`, result.value);
+          
+          await Swal.fire({
+            icon: 'success',
+            title: 'บันทึกสำเร็จ!',
+            text: 'อัปเดตข้อมูล NCR เรียบร้อยแล้ว',
+            timer: 1500,
+            showConfirmButton: false
+          });
+          
+          // Reload data
+          await loadData();
+        }
+
+      } catch (error) {
+        console.error('NCR modal error:', error);
+        await Swal.fire('ข้อผิดพลาด!', error.response?.data?.message || error.message, 'error');
+      }
+    }
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

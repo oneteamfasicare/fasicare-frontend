@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จ่ายอะไหล่ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  <script src="/js/responsive-nav.js"></script>
+  <script src="/js/requisition-workflow.js"></script>
+  <!-- <script src="/js/permission-refresh.js"></script> --> <!-- Auto-refresh permissions if needed -->
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <!-- Loading State -->
+  <div id="loading" class="container mx-auto p-6 mt-8">
+    <div class="bg-white rounded-lg shadow-md p-8 text-center">
+      <i class="fas fa-spinner fa-spin text-4xl text-green-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="content" class="container mx-auto p-6 mt-8 hidden">
+    <!-- Page Header -->
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-gray-800">
+        <i class="fas fa-hand-holding-box text-green-600 mr-3"></i>
+        จ่ายอะไหล่
+      </h1>
+      <p class="text-gray-600 mt-2">ใบเบิก: <span id="requisition-number" class="font-semibold">-</span></p>
+      <div id="status-badge" class="mt-2"></div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="bg-green-50 border-l-4 border-green-500 p-4 mb-6">
+      <div class="flex">
+        <i class="fas fa-info-circle text-green-500 mr-3 mt-1"></i>
+        <div>
+          <p class="text-sm text-green-800 font-semibold mb-2">คำแนะนำ:</p>
+          <ul class="text-sm text-green-700 list-disc list-inside space-y-1">
+            <li>ตรวจสอบรายการอะไหล่และรายละเอียดให้ถูกต้อง</li>
+            <li>ระบุจำนวนที่จ่ายจริง (สามารถจ่ายบางส่วนได้)</li>
+            <li>ระบุผู้รับอะไหล่</li>
+            <li>บันทึกหมายเหตุเพิ่มเติม (ถ้ามี)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Requisition Info -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">
+        <i class="fas fa-info-circle mr-2 text-blue-600"></i>ข้อมูลใบเบิก
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <p class="text-sm text-gray-600">Ticket</p>
+          <p id="ticket-info" class="font-semibold">-</p>
+        </div>
+        <div>
+          <p class="text-sm text-gray-600">ช่างที่เบิก</p>
+          <p id="technician-name" class="font-semibold">-</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spare Parts List -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">
+        <i class="fas fa-list mr-2 text-green-600"></i>รายการอะไหล่ที่จะจ่าย
+      </h3>
+      
+      <div id="spare-parts-list" class="space-y-4">
+        <!-- Dynamic content -->
+      </div>
+    </div>
+
+    <!-- Issue Form -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">
+        <i class="fas fa-clipboard-list mr-2 text-green-600"></i>ข้อมูลการจ่าย
+      </h3>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            ผู้รับอะไหล่ <span class="text-red-500">*</span>
+          </label>
+          <input type="text" id="received-by" 
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            placeholder="ชื่อผู้รับอะไหล่">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            หมายเหตุการจ่าย
+          </label>
+          <textarea id="issue-notes" rows="3"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+            placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex justify-between items-center">
+      <button onclick="goBack()" 
+        class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition">
+        <i class="fas fa-arrow-left mr-2"></i>ยกเลิก
+      </button>
+      
+      <button id="btn-submit" onclick="submitIssue()" 
+        class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition">
+        <i class="fas fa-check mr-2"></i>ยืนยันการจ่าย
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    
+    let currentUser = null;
+    let requisitionId = null;
+    let requisitionData = null;
+    let spareParts = [];
+    let sparePartsDetails = [];
+
+    // ==================== AUTH ====================
+    async function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      if (!token) {
+        console.error('❌ No auth token found');
+        // Silently redirect to login without alert
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      // Set axios default header
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+      try {
+        const res = await axios.get(`${API_URL}/auth/me`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.data?.success) {
+          currentUser = res.data.data;
+          
+          // ⭐ Update localStorage with fresh user data and permissions
+          localStorage.setItem('user', JSON.stringify(currentUser));
+          if (res.data.permissions) {
+            localStorage.setItem('permissions', JSON.stringify(res.data.permissions));
+          }
+          
+          console.log('✅ Auth check successful:', { 
+            userId: currentUser.id, 
+            role: currentUser.role,
+            permissionsCount: res.data.permissions?.length || 0
+          });
+          
+          return true;
+        } else {
+          console.error('❌ Auth check failed: no success in response');
+          localStorage.clear();
+          window.location.href = '/login-test.html';
+          return false;
+        }
+      } catch (error) {
+        console.error('❌ Auth check failed:', error.response?.status, error.response?.data?.message || error.message);
+        // Clear localStorage and redirect silently
+        localStorage.clear();
+        window.location.href = '/login-test.html';
+        return false;
+      }
+    }
+
+    // ==================== LOAD DATA ====================
+    async function loadRequisition() {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await axios.get(
+          `${API_URL}/requisitions/${requisitionId}`,
+          { headers: { 'Authorization': `Bearer ${token}` } }
+        );
+
+        if (response.data?.success) {
+          requisitionData = response.data.data;
+          
+          // Render header
+          document.getElementById('requisition-number').textContent = 
+            requisitionData.requisition_number || `RQ-${requisitionId}`;
+          document.getElementById('status-badge').innerHTML = 
+            getWorkflowStatusBadge(requisitionData.status);
+
+          // Check if can issue
+          if (requisitionData.status !== 'ready_to_issue') {
+            await Swal.fire({
+              title: 'ไม่สามารถจ่ายได้',
+              text: 'สถานะปัจจุบันไม่อนุญาตให้จ่ายอะไหล่',
+              icon: 'warning'
+            });
+            goBack();
+            return;
+          }
+
+          // Render info
+          document.getElementById('ticket-info').textContent = requisitionData.ticket_number || '-';
+          document.getElementById('technician-name').textContent = requisitionData.technician_name || '-';
+
+          // Load spare parts and details
+          await loadSpareParts();
+        }
+      } catch (error) {
+        console.error('Load requisition error:', error);
+        Swal.fire('ข้อผิดพลาด!', 'ไม่สามารถโหลดข้อมูลใบเบิกได้', 'error');
+      }
+    }
+
+    async function loadSpareParts() {
+      try {
+        const token = localStorage.getItem('auth_token');
+        
+        // Load spare parts
+        const partsRes = await axios.get(
+          `${API_URL}/tickets/${requisitionData.ticket_id}/spare-parts`,
+          { headers: { 'Authorization': `Bearer ${token}` } }
+        );
+        spareParts = partsRes.data?.data || [];
+
+        // Load spare parts details
+        const detailsRes = await axios.get(
+          `${API_URL}/requisitions/${requisitionId}/spare-parts-details`,
+          { headers: { 'Authorization': `Bearer ${token}` } }
+        );
+        sparePartsDetails = detailsRes.data?.data || [];
+
+        renderSpareParts();
+      } catch (error) {
+        console.error('Load spare parts error:', error);
+        Swal.fire('ข้อผิดพลาด!', 'ไม่สามารถโหลดรายการอะไหล่ได้', 'error');
+      }
+    }
+
+    // ==================== RENDER ====================
+    function renderSpareParts() {
+      const container = document.getElementById('spare-parts-list');
+      container.innerHTML = '';
+
+      if (spareParts.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">ไม่พบรายการอะไหล่</p>';
+        return;
+      }
+
+      spareParts.forEach((part) => {
+        const detail = sparePartsDetails.find(d => d.spare_part_id === part.id);
+        const quantity = Number(part.quantity || 0);
+
+        const card = document.createElement('div');
+        card.className = 'border border-gray-200 rounded-lg p-4';
+        
+        card.innerHTML = `
+          <div class="flex justify-between items-start mb-3">
+            <div class="flex-1">
+              <h4 class="font-semibold text-gray-800">
+                ${part.part_code || part.spare_part_code || '-'}
+              </h4>
+              <p class="text-sm text-gray-600">${part.part_name || part.spare_part_name || '-'}</p>
+              <div class="mt-2 space-y-1 text-xs">
+                <p class="text-gray-600">
+                  <span class="font-medium">จำนวนเบิก:</span> ${quantity} ${part.unit || 'ชิ้น'}
+                </p>
+                ${detail ? `
+                  <p class="text-blue-600">
+                    <i class="fas fa-tag mr-1"></i>
+                    <span class="font-medium">ที่มา:</span> ${getSourceLabel(detail.source_type)}
+                  </p>
+                  ${detail.source_type === 'from_donor' ? `
+                    <p class="text-purple-600">
+                      <i class="fas fa-box mr-1"></i>
+                      <span class="font-medium">Donor:</span> ${detail.donor_name || '-'} (${detail.donor_serial_number || '-'})
+                    </p>
+                  ` : ''}
+                  ${detail.photo_urls ? `
+                    <p class="text-green-600">
+                      <i class="fas fa-image mr-1"></i>
+                      <span class="font-medium">รูปภาพ:</span> ${detail.photo_urls.split(',').length} ภาพ
+                    </p>
+                  ` : ''}
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <!-- Issue Quantity Input -->
+          <div class="mt-3 pt-3 border-t border-gray-200">
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              จำนวนที่จ่ายจริง <span class="text-red-500">*</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="qty-${part.id}" 
+                value="${quantity}" min="0" max="${quantity}"
+                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg">
+              <span class="text-sm text-gray-600">${part.unit || 'ชิ้น'}</span>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">สูงสุด: ${quantity} ${part.unit || 'ชิ้น'}</p>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function getSourceLabel(sourceType) {
+      const labels = {
+        'not_from_donor': 'จากคลัง',
+        'from_donor': 'ถอดจาก Donor',
+        'purchased': 'ซื้อเพิ่ม'
+      };
+      return labels[sourceType] || sourceType;
+    }
+
+    // ==================== SUBMIT ====================
+    async function submitIssue() {
+      try {
+        // Validate received by
+        const receivedBy = document.getElementById('received-by').value.trim();
+        if (!receivedBy) {
+          Swal.fire('กรุณาระบุผู้รับ', 'โปรดระบุชื่อผู้รับอะไหล่', 'warning');
+          return;
+        }
+
+        // Collect issued quantities
+        const issuedItems = [];
+        for (const part of spareParts) {
+          const qty = Number(document.getElementById(`qty-${part.id}`).value);
+          if (qty > 0) {
+            issuedItems.push({
+              spare_part_id: part.id,
+              quantity_issued: qty
+            });
+          }
+        }
+
+        if (issuedItems.length === 0) {
+          Swal.fire('ไม่มีรายการจ่าย', 'กรุณาระบุจำนวนที่จ่ายอย่างน้อย 1 รายการ', 'warning');
+          return;
+        }
+
+        // Confirm
+        const result = await Swal.fire({
+          title: 'ยืนยันการจ่าย',
+          html: `
+            <p class="mb-2">คุณต้องการจ่ายอะไหล่ใช่หรือไม่?</p>
+            <div class="text-left text-sm bg-gray-50 p-3 rounded">
+              <p><strong>จำนวนรายการ:</strong> ${issuedItems.length}</p>
+              <p><strong>ผู้รับ:</strong> ${receivedBy}</p>
+            </div>
+          `,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'ยืนยัน',
+          cancelButtonText: 'ยกเลิก'
+        });
+
+        if (!result.isConfirmed) return;
+
+        // Submit
+        const payload = {
+          received_by: receivedBy,
+          issued_items: issuedItems,
+          notes: document.getElementById('issue-notes').value.trim()
+        };
+
+        const token = localStorage.getItem('auth_token');
+        const response = await axios.post(
+          `${API_URL}/requisitions/${requisitionId}/issue`,
+          payload,
+          { headers: { 'Authorization': `Bearer ${token}` } }
+        );
+
+        if (response.data?.success) {
+          await Swal.fire({
+            title: 'สำเร็จ!',
+            text: 'จ่ายอะไหล่เรียบร้อยแล้ว',
+            icon: 'success'
+          });
+          window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+        }
+      } catch (error) {
+        console.error('Submit issue error:', error);
+        Swal.fire('ข้อผิดพลาด!', error.response?.data?.message || error.message, 'error');
+      }
+    }
+
+    function goBack() {
+      window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+    }
+
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (!await checkAuth()) return;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      requisitionId = urlParams.get('id');
+
+      if (!requisitionId) {
+        Swal.fire('ข้อผิดพลาด!', 'ไม่พบรหัสใบเบิก', 'error');
+        return;
+      }
+
+      // ⭐ Verify currentUser is loaded
+      if (!currentUser) {
+        console.error('❌ currentUser is not loaded after checkAuth');
+        await Swal.fire({
+          title: 'ข้อผิดพลาด',
+          text: 'ไม่สามารถโหลดข้อมูลผู้ใช้ได้',
+          icon: 'error'
+        });
+        window.location.href = '/login-test.html';
+        return;
+      }
+      
+      const userRole = currentUser.role;
+      console.log('🔍 Checking permissions for user:', { 
+        userId: currentUser.id, 
+        role: userRole,
+        email: currentUser.email 
+      });
+      
+      // Check permission (with fallback for role-based check)
+      const hasPermission = hasWorkflowPermission('requisitions.issue');
+      
+      // Fallback: If permission check fails but user is warehouse/admin/manager, allow access
+      const roleBasedAccess = ['warehouse', 'admin', 'manager'].includes(userRole);
+      
+      console.log('🔍 Permission check result:', { 
+        hasPermission, 
+        roleBasedAccess, 
+        userRole 
+      });
+      
+      if (!hasPermission && !roleBasedAccess) {
+        console.error('❌ Access denied:', { hasPermission, roleBasedAccess, userRole });
+        await Swal.fire({
+          title: 'ไม่มีสิทธิ์',
+          html: `
+            <p class="mb-2">คุณไม่มีสิทธิ์จ่ายอะไหล่</p>
+            <div class="text-sm text-gray-600 bg-gray-50 p-3 rounded mt-3">
+              <p>Role: <strong>${userRole}</strong></p>
+              <p class="mt-1 text-xs">หากคุณควรมีสิทธิ์นี้ กรุณาติดต่อผู้ดูแลระบบ</p>
+            </div>
+          `,
+          icon: 'error'
+        });
+        goBack();
+        return;
+      }
+      
+      // If permission check failed but role-based access succeeded, log warning
+      if (!hasPermission && roleBasedAccess) {
+        console.warn('⚠️ Permission check failed but role-based access granted. User role:', userRole);
+      }
+      
+      console.log('✅ Access granted to requisition-issue page');
+
+      await loadRequisition();
+
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('content').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

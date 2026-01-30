@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แบบสอบถามความพึงพอใจ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- libs -->
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal: #14B8A6;
+      --brand-teal-dark: #0D9488;
+      --brand-teal-light: #5EEAD4;
+    }
+
+    /* =========================
+       ✅ Simple Survey Nav
+    ========================= */
+    .survey-nav a { font-weight: 500; }
+
+    /* Star Rating Styles */
+    .star-rating {
+      display: inline-flex;
+      flex-direction: row-reverse;
+      gap: 0.25rem;
+    }
+    .star-rating input { display: none; }
+    .star-rating label {
+      cursor: pointer;
+      font-size: 2rem;
+      color: #d1d5db;
+      transition: color 0.2s;
+    }
+    .star-rating input:checked ~ label,
+    .star-rating label:hover,
+    .star-rating label:hover ~ label {
+      color: #fbbf24;
+    }
+
+    /* NPS Scale Styles */
+    .nps-scale {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      gap: 0.5rem;
+    }
+    .nps-option input { display: none; }
+    .nps-option label {
+      display: block;
+      padding: 1rem 0;
+      text-align: center;
+      border: 2px solid #e5e7eb;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 600;
+    }
+    .nps-option input:checked + label {
+      background-color: #3b82f6;
+      border-color: #3b82f6;
+      color: white;
+    }
+    .nps-option label:hover { border-color: #3b82f6; }
+
+    /* Section Styling */
+    .section-card {
+      background: white;
+      border-radius: 1rem;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      color: #1f2937;
+      border-left: 4px solid #3b82f6;
+      padding-left: 1rem;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+
+  <!-- ✅ Simple Survey Nav (แทน responsive-nav.js) -->
+  <nav class="survey-nav bg-white shadow-sm sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4">
+      <div class="flex items-center justify-between h-14">
+
+        <!-- Left -->
+        <div class="flex items-center gap-3">
+          <i class="fas fa-heartbeat text-teal-500 text-xl"></i>
+          <span class="font-semibold text-gray-800">Fasicare Service Desk</span>
+        </div>
+
+        <!-- Right -->
+        <div class="flex items-center gap-4 text-sm">
+          <a href="/" class="text-gray-600 hover:text-teal-600 transition">
+            <i class="fas fa-home mr-1"></i> หน้าแรก
+          </a>
+        </div>
+
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="pt-4">
+
+    <!-- Loading State -->
+    <div id="loading" class="max-w-4xl mx-auto px-4 py-8">
+      <div class="text-center">
+        <i class="fas fa-spinner fa-spin text-4xl mb-4" style="color: var(--brand-teal);"></i>
+        <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div id="error" class="max-w-4xl mx-auto px-4 py-8 hidden">
+      <div class="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg">
+        <div class="flex items-center gap-3 mb-2">
+          <i class="fas fa-exclamation-triangle text-2xl text-red-600"></i>
+          <h3 class="text-xl font-bold text-red-800">เกิดข้อผิดพลาด</h3>
+        </div>
+        <p id="error-message" class="text-red-700"></p>
+      </div>
+    </div>
+
+    <!-- Survey Form -->
+    <div id="survey-container" class="max-w-4xl mx-auto px-4 py-8 hidden">
+
+      <!-- Section 0: Reference Info -->
+      <div class="section-card bg-blue-50">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-gray-600">หมายเลขตั๋ว</p>
+            <p id="ref-ticket-number" class="font-bold text-lg text-blue-600"></p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-600">ชื่อสินค้า / รุ่น</p>
+            <p id="ref-product-name" class="font-semibold"></p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-600">วันที่รับบริการ</p>
+            <p id="ref-service-date" class="font-semibold"></p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-600">ชื่อทีมที่ให้บริการ</p>
+            <p id="ref-service-team" class="font-semibold"></p>
+          </div>
+        </div>
+      </div>
+
+      <form id="survey-form">
+        <!-- Hidden ticket_id -->
+        <input type="hidden" id="ticket_id" name="ticket_id">
+
+        <!-- Section 1: Overall Experience -->
+        <div class="section-card">
+          <h2 class="section-title">
+            <i class="fas fa-star text-yellow-500"></i> ส่วนที่ 1: ประสบการณ์โดยรวม
+          </h2>
+
+          <!-- Q1: CSAT -->
+          <div class="mb-6">
+            <label id="q1-label" class="block text-gray-700 font-semibold mb-3">
+              1. โดยรวมแล้ว ท่านพึงพอใจกับบริการของเราในระดับใด?
+              <span id="q1-req" class="text-red-500">*</span>
+            </label>
+
+            <div class="star-rating justify-center" id="q1-stars">
+              <input type="radio" id="q1-5" name="q1_csat" value="5" required>
+              <label for="q1-5"><i class="fas fa-star"></i></label>
+
+              <input type="radio" id="q1-4" name="q1_csat" value="4">
+              <label for="q1-4"><i class="fas fa-star"></i></label>
+
+              <input type="radio" id="q1-3" name="q1_csat" value="3">
+              <label for="q1-3"><i class="fas fa-star"></i></label>
+
+              <input type="radio" id="q1-2" name="q1_csat" value="2">
+              <label for="q1-2"><i class="fas fa-star"></i></label>
+
+              <input type="radio" id="q1-1" name="q1_csat" value="1">
+              <label for="q1-1"><i class="fas fa-star"></i></label>
+            </div>
+
+            <p class="text-sm text-gray-500 text-center mt-2">1 = ไม่พอใจมาก | 5 = พอใจมาก</p>
+          </div>
+
+          <!-- Q2: NPS -->
+          <div class="mb-6">
+            <label id="q2-label" class="block text-gray-700 font-semibold mb-3">
+              2. ท่านมีความเป็นไปได้แค่ไหนที่จะแนะนำบริการของเราให้กับผู้อื่น?
+              <span id="q2-req" class="text-red-500">*</span>
+            </label>
+
+            <div class="nps-scale" id="q2-nps">
+              <div class="nps-option"><input type="radio" id="nps-0"  name="q2_nps" value="0" required><label for="nps-0">0</label></div>
+              <div class="nps-option"><input type="radio" id="nps-1"  name="q2_nps" value="1"><label for="nps-1">1</label></div>
+              <div class="nps-option"><input type="radio" id="nps-2"  name="q2_nps" value="2"><label for="nps-2">2</label></div>
+              <div class="nps-option"><input type="radio" id="nps-3"  name="q2_nps" value="3"><label for="nps-3">3</label></div>
+              <div class="nps-option"><input type="radio" id="nps-4"  name="q2_nps" value="4"><label for="nps-4">4</label></div>
+              <div class="nps-option"><input type="radio" id="nps-5"  name="q2_nps" value="5"><label for="nps-5">5</label></div>
+              <div class="nps-option"><input type="radio" id="nps-6"  name="q2_nps" value="6"><label for="nps-6">6</label></div>
+              <div class="nps-option"><input type="radio" id="nps-7"  name="q2_nps" value="7"><label for="nps-7">7</label></div>
+              <div class="nps-option"><input type="radio" id="nps-8"  name="q2_nps" value="8"><label for="nps-8">8</label></div>
+              <div class="nps-option"><input type="radio" id="nps-9"  name="q2_nps" value="9"><label for="nps-9">9</label></div>
+              <div class="nps-option"><input type="radio" id="nps-10" name="q2_nps" value="10"><label for="nps-10">10</label></div>
+            </div>
+
+            <div class="flex justify-between mt-2 text-sm text-gray-500">
+              <span>0 = ไม่แนะนำเลย</span>
+              <span>10 = แนะนำอย่างแน่นอน</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Admin Service -->
+        <div class="section-card">
+          <h2 class="section-title">
+            <i class="fas fa-headset text-purple-500"></i> ส่วนที่ 2: บริการฝ่าย Admin
+          </h2>
+          <p class="text-gray-600 mb-4">กรุณาประเมินการบริการจากเจ้าหน้าที่รับแจ้งปัญหา/ประสานงาน</p>
+
+          <!-- Q3 -->
+          <div class="mb-6">
+            <label id="q3-label" class="block text-gray-700 font-semibold mb-3">
+              3. ความรวดเร็วในการตอบสนอง
+              <span id="q3-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q3-5" name="q3_admin_speed" value="5"><label for="q3-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q3-4" name="q3_admin_speed" value="4"><label for="q3-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q3-3" name="q3_admin_speed" value="3"><label for="q3-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q3-2" name="q3_admin_speed" value="2"><label for="q3-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q3-1" name="q3_admin_speed" value="1"><label for="q3-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="mb-6">
+            <label id="q4-label" class="block text-gray-700 font-semibold mb-3">
+              4. ความชัดเจนของข้อมูลที่แจ้ง
+              <span id="q4-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q4-5" name="q4_admin_clarity" value="5"><label for="q4-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q4-4" name="q4_admin_clarity" value="4"><label for="q4-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q4-3" name="q4_admin_clarity" value="3"><label for="q4-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q4-2" name="q4_admin_clarity" value="2"><label for="q4-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q4-1" name="q4_admin_clarity" value="1"><label for="q4-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="mb-6">
+            <label id="q5-label" class="block text-gray-700 font-semibold mb-3">
+              5. ความสุภาพและมารยาท
+              <span id="q5-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q5-5" name="q5_admin_polite" value="5"><label for="q5-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q5-4" name="q5_admin_polite" value="4"><label for="q5-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q5-3" name="q5_admin_polite" value="3"><label for="q5-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q5-2" name="q5_admin_polite" value="2"><label for="q5-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q5-1" name="q5_admin_polite" value="1"><label for="q5-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="mb-4">
+            <label id="q6-label" class="block text-gray-700 font-semibold mb-3">
+              6. ท่านมีปัญหาในการติดต่อหรือไม่?
+              <span id="q6-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-2">
+                <input type="radio" name="q6_contact_issue" value="ไม่มี" class="w-4 h-4">
+                <span>ไม่มี</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="radio" name="q6_contact_issue" value="มี" class="w-4 h-4">
+                <span>มี (กรุณาระบุ)</span>
+              </label>
+            </div>
+            <textarea name="q6_issue_detail" rows="2"
+              class="mt-2 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="หากมีปัญหา กรุณาระบุรายละเอียด..."></textarea>
+          </div>
+        </div>
+
+        <!-- Section 3: Technician Service -->
+        <div class="section-card">
+          <h2 class="section-title">
+            <i class="fas fa-tools text-orange-500"></i> ส่วนที่ 3: บริการช่างซ่อม
+          </h2>
+          <p class="text-gray-600 mb-4">กรุณาประเมินการบริการจากช่างผู้เข้าซ่อม</p>
+
+          <!-- Q7 -->
+          <div class="mb-6">
+            <label id="q7-label" class="block text-gray-700 font-semibold mb-3">
+              7. ความตรงต่อเวลานัดหมาย
+              <span id="q7-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q7-5" name="q7_tech_ontime" value="5"><label for="q7-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q7-4" name="q7_tech_ontime" value="4"><label for="q7-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q7-3" name="q7_tech_ontime" value="3"><label for="q7-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q7-2" name="q7_tech_ontime" value="2"><label for="q7-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q7-1" name="q7_tech_ontime" value="1"><label for="q7-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q8 -->
+          <div class="mb-6">
+            <label id="q8-label" class="block text-gray-700 font-semibold mb-3">
+              8. ความรู้ความชำนาญในการซ่อม
+              <span id="q8-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q8-5" name="q8_tech_skill" value="5"><label for="q8-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q8-4" name="q8_tech_skill" value="4"><label for="q8-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q8-3" name="q8_tech_skill" value="3"><label for="q8-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q8-2" name="q8_tech_skill" value="2"><label for="q8-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q8-1" name="q8_tech_skill" value="1"><label for="q8-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q9 -->
+          <div class="mb-6">
+            <label id="q9-label" class="block text-gray-700 font-semibold mb-3">
+              9. ความเรียบร้อยในการทำงาน
+              <span id="q9-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q9-5" name="q9_tech_tidy" value="5"><label for="q9-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q9-4" name="q9_tech_tidy" value="4"><label for="q9-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q9-3" name="q9_tech_tidy" value="3"><label for="q9-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q9-2" name="q9_tech_tidy" value="2"><label for="q9-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q9-1" name="q9_tech_tidy" value="1"><label for="q9-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q10 -->
+          <div class="mb-6">
+            <label id="q10-label" class="block text-gray-700 font-semibold mb-3">
+              10. ปัญหาได้รับการแก้ไขหรือไม่?
+              <span id="q10-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-2">
+                <input type="radio" name="q10_problem_fixed" value="แก้ไขได้เรียบร้อย" class="w-4 h-4">
+                <span>แก้ไขได้เรียบร้อย</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="radio" name="q10_problem_fixed" value="ยังไม่หาย ต้องซ่อมอีกครั้ง" class="w-4 h-4">
+                <span>ยังไม่หาย ต้องซ่อมอีกครั้ง</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="radio" name="q10_problem_fixed" value="ต้องนัดมาซ่อมอีกครั้ง" class="w-4 h-4">
+                <span>ต้องนัดมาซ่อมอีกครั้ง</span>
+              </label>
+            </div>
+            <textarea name="q10_detail" rows="2"
+              class="mt-2 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="หากมีรายละเอียดเพิ่มเติม กรุณาระบุ..."></textarea>
+          </div>
+
+          <!-- Q11 -->
+          <div class="mb-6">
+            <label id="q11-label" class="block text-gray-700 font-semibold mb-3">
+              11. ความสุภาพและมารยาท
+              <span id="q11-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q11-5" name="q11_tech_polite" value="5"><label for="q11-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q11-4" name="q11_tech_polite" value="4"><label for="q11-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q11-3" name="q11_tech_polite" value="3"><label for="q11-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q11-2" name="q11_tech_polite" value="2"><label for="q11-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q11-1" name="q11_tech_polite" value="1"><label for="q11-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Transport/Installation -->
+        <div class="section-card">
+          <h2 class="section-title">
+            <i class="fas fa-truck text-green-500"></i> ส่วนที่ 4: บริการขนส่ง/ติดตั้ง
+          </h2>
+          <p class="text-gray-600 mb-4">กรุณาประเมินการบริการจากทีมขนส่ง/ติดตั้ง (หากมี)</p>
+
+          <!-- Q12 -->
+          <div class="mb-6">
+            <label id="q12-label" class="block text-gray-700 font-semibold mb-3">
+              12. ความตรงต่อเวลานัดหมาย
+              <span id="q12-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q12-5" name="q12_transport_ontime" value="5"><label for="q12-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q12-4" name="q12_transport_ontime" value="4"><label for="q12-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q12-3" name="q12_transport_ontime" value="3"><label for="q12-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q12-2" name="q12_transport_ontime" value="2"><label for="q12-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q12-1" name="q12_transport_ontime" value="1"><label for="q12-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q13 -->
+          <div class="mb-6">
+            <label id="q13-label" class="block text-gray-700 font-semibold mb-3">
+              13. ความเรียบร้อยในการติดตั้ง
+              <span id="q13-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q13-5" name="q13_transport_tidy" value="5"><label for="q13-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q13-4" name="q13_transport_tidy" value="4"><label for="q13-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q13-3" name="q13_transport_tidy" value="3"><label for="q13-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q13-2" name="q13_transport_tidy" value="2"><label for="q13-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q13-1" name="q13_transport_tidy" value="1"><label for="q13-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q14 -->
+          <div class="mb-6">
+            <label id="q14-label" class="block text-gray-700 font-semibold mb-3">
+              14. การดูแลทรัพย์สิน
+              <span id="q14-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q14-5" name="q14_transport_care" value="5"><label for="q14-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q14-4" name="q14_transport_care" value="4"><label for="q14-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q14-3" name="q14_transport_care" value="3"><label for="q14-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q14-2" name="q14_transport_care" value="2"><label for="q14-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q14-1" name="q14_transport_care" value="1"><label for="q14-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+
+          <!-- Q15 -->
+          <div class="mb-6">
+            <label id="q15-label" class="block text-gray-700 font-semibold mb-3">
+              15. ความสุภาพและมารยาท
+              <span id="q15-req" class="text-red-500 hidden">*</span>
+            </label>
+            <div class="star-rating">
+              <input type="radio" id="q15-5" name="q15_transport_polite" value="5"><label for="q15-5"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q15-4" name="q15_transport_polite" value="4"><label for="q15-4"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q15-3" name="q15_transport_polite" value="3"><label for="q15-3"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q15-2" name="q15_transport_polite" value="2"><label for="q15-2"><i class="fas fa-star"></i></label>
+              <input type="radio" id="q15-1" name="q15_transport_polite" value="1"><label for="q15-1"><i class="fas fa-star"></i></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5 -->
+        <div class="section-card">
+          <h2 class="section-title">
+            <i class="fas fa-comment-dots text-indigo-500"></i> ส่วนที่ 5: ข้อเสนอแนะเพิ่มเติม
+          </h2>
+          <div class="mb-4">
+            <label id="q16-label" class="block text-gray-700 font-semibold mb-3">
+              16. ความคิดเห็นและข้อเสนอแนะอื่นๆ
+              <span id="q16-req" class="text-red-500 hidden">*</span>
+            </label>
+            <textarea name="q16_additional_feedback" rows="4"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="กรุณาแสดงความคิดเห็นหรือข้อเสนอแนะเพิ่มเติม..."></textarea>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="flex justify-center gap-4 mt-8">
+          <button type="submit" id="submit-btn"
+            class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-lg">
+            <i class="fas fa-paper-plane mr-2"></i>
+            ส่งแบบสอบถาม
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Success State -->
+    <div id="success" class="max-w-4xl mx-auto px-4 py-8 hidden">
+      <div class="bg-green-50 border-l-4 border-green-500 p-8 rounded-lg text-center">
+        <i class="fas fa-check-circle text-6xl text-green-600 mb-4"></i>
+        <h3 class="text-2xl font-bold text-green-800 mb-2">ขอบคุณสำหรับข้อมูลของท่าน!</h3>
+        <p class="text-green-700 mb-4">แบบสอบถามของท่านได้รับการบันทึกเรียบร้อยแล้ว</p>
+        <p class="text-sm text-gray-600">ความคิดเห็นของท่านจะช่วยให้เราพัฒนาคุณภาพบริการให้ดียิ่งขึ้น</p>
+      </div>
+    </div>
+
+  </div><!-- /pt-4 -->
+
+  <script>
+    const API_URL = '/api';
+
+    // Get ticket ID from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const ticketId = urlParams.get('ticket');
+
+    // DOM Elements
+    const loadingEl = document.getElementById('loading');
+    const errorEl = document.getElementById('error');
+    const surveyContainerEl = document.getElementById('survey-container');
+    const successEl = document.getElementById('success');
+    const surveyForm = document.getElementById('survey-form');
+
+    // Default fallback settings (ใช้ทั้ง reset + กรณี API ยังไม่มีข้อมูลใน DB)
+    const DEFAULT_SETTINGS = {
+      questions: {
+        q1:  { text: 'โปรดประเมินความพึงพอใจโดยรวมของท่านต่อบริการที่ได้รับ', required: true },
+        q2:  { text: 'ท่านมีแนวโน้มที่จะแนะนำบริการของเรามากน้อยเพียงใด?', required: true },
+        q3:  { text: 'ความรวดเร็วในการตอบกลับและประสานงาน', required: true },
+        q4:  { text: 'ความชัดเจนและเข้าใจง่ายของข้อมูล', required: true },
+        q5:  { text: 'ความสุภาพและมารยาทของเจ้าหน้าที่', required: true },
+        q6:  { text: 'ท่านมีปัญหาในการติดต่อฝ่ายดูแลลูกค้าหรือไม่?', required: false },
+        q7:  { text: 'ความตรงต่อเวลานัดหมาย', required: false },
+        q8:  { text: 'ความรู้ความชำนาญในการซ่อม', required: false },
+        q9:  { text: 'ความเรียบร้อยในการทำงาน', required: false },
+        q10: { text: 'ปัญหาได้รับการแก้ไขหรือไม่?', required: false },
+        q11: { text: 'ความสุภาพและมารยาท', required: false },
+        q12: { text: 'ความตรงต่อเวลานัดหมาย', required: false },
+        q13: { text: 'ความเรียบร้อยในการติดตั้ง', required: false },
+        q14: { text: 'การดูแลทรัพย์สิน', required: false },
+        q15: { text: 'ความสุภาพและมารยาท', required: false },
+        q16: { text: 'ข้อเสนอแนะ หรือความคิดเห็นเพิ่มเติม', required: false }
+      }
+    };
+
+    // mapping: qKey -> (label element id, required star id, input name in form)
+    const QUESTION_MAP = {
+      q1:  { labelId: 'q1-label',  reqId: 'q1-req',  inputName: 'q1_csat' },
+      q2:  { labelId: 'q2-label',  reqId: 'q2-req',  inputName: 'q2_nps' },
+
+      q3:  { labelId: 'q3-label',  reqId: 'q3-req',  inputName: 'q3_admin_speed' },
+      q4:  { labelId: 'q4-label',  reqId: 'q4-req',  inputName: 'q4_admin_clarity' },
+      q5:  { labelId: 'q5-label',  reqId: 'q5-req',  inputName: 'q5_admin_polite' },
+      q6:  { labelId: 'q6-label',  reqId: 'q6-req',  inputName: 'q6_contact_issue' },
+
+      q7:  { labelId: 'q7-label',  reqId: 'q7-req',  inputName: 'q7_tech_ontime' },
+      q8:  { labelId: 'q8-label',  reqId: 'q8-req',  inputName: 'q8_tech_skill' },
+      q9:  { labelId: 'q9-label',  reqId: 'q9-req',  inputName: 'q9_tech_tidy' },
+      q10: { labelId: 'q10-label', reqId: 'q10-req', inputName: 'q10_problem_fixed' },
+      q11: { labelId: 'q11-label', reqId: 'q11-req', inputName: 'q11_tech_polite' },
+
+      q12: { labelId: 'q12-label', reqId: 'q12-req', inputName: 'q12_transport_ontime' },
+      q13: { labelId: 'q13-label', reqId: 'q13-req', inputName: 'q13_transport_tidy' },
+      q14: { labelId: 'q14-label', reqId: 'q14-req', inputName: 'q14_transport_care' },
+      q15: { labelId: 'q15-label', reqId: 'q15-req', inputName: 'q15_transport_polite' },
+
+      q16: { labelId: 'q16-label', reqId: 'q16-req', inputName: 'q16_additional_feedback' }
+    };
+
+    async function loadSurveySettings() {
+      try {
+        const res = await axios.get(`${API_URL}/surveysetting`);
+        const payload = res.data;
+        if (!payload || payload.success !== true) throw new Error(payload?.message || 'load surveysetting failed');
+        return payload.data || DEFAULT_SETTINGS;
+      } catch (err) {
+        console.warn('loadSurveySettings fallback:', err?.message || err);
+        return DEFAULT_SETTINGS;
+      }
+    }
+
+    function setRequiredForGroup(inputName, isRequired) {
+      const radios = surveyForm.querySelectorAll(`input[name="${inputName}"]`);
+      if (!radios || radios.length === 0) return;
+      radios.forEach(r => r.required = false);
+      radios[0].required = !!isRequired;
+    }
+
+    function applySurveySettings(settings) {
+      const s = settings?.questions ? settings : DEFAULT_SETTINGS;
+
+      Object.entries(QUESTION_MAP).forEach(([qKey, meta]) => {
+        const q = s.questions?.[qKey] || DEFAULT_SETTINGS.questions?.[qKey];
+        if (!q) return;
+
+        const labelEl = document.getElementById(meta.labelId);
+        const reqEl = document.getElementById(meta.reqId);
+
+        // เปลี่ยนข้อความ label (คงเลขข้อไว้)
+        if (labelEl && q.text) {
+          const full = labelEl.textContent.trim();
+          const m = full.match(/^(\d+)\./);
+          const prefix = m ? `${m[1]}. ` : '';
+          // ตั้งข้อความใน node แรก (กัน span ดาวพัง)
+          if (labelEl.childNodes && labelEl.childNodes.length > 0) {
+            labelEl.childNodes[0].textContent = prefix + q.text + ' ';
+          } else {
+            labelEl.textContent = prefix + q.text + ' ';
+          }
+        }
+
+        // show/hide ดาว required
+        if (reqEl) reqEl.classList.toggle('hidden', !q.required);
+
+        // apply required ไปที่ input
+        if (meta.inputName === 'q16_additional_feedback') {
+          const ta = surveyForm.querySelector(`textarea[name="${meta.inputName}"]`);
+          if (ta) ta.required = !!q.required;
+        } else {
+          setRequiredForGroup(meta.inputName, !!q.required);
+        }
+      });
+
+      // 🔒 lock q1/q2 required เสมอ
+      setRequiredForGroup('q1_csat', true);
+      setRequiredForGroup('q2_nps', true);
+      const q1req = document.getElementById('q1-req');
+      const q2req = document.getElementById('q2-req');
+      if (q1req) q1req.classList.remove('hidden');
+      if (q2req) q2req.classList.remove('hidden');
+    }
+
+    // ✅ Swal helper
+    const swalError = (title, text) => Swal.fire({
+      icon: 'error',
+      title: title || 'เกิดข้อผิดพลาด',
+      text: text || 'กรุณาลองใหม่อีกครั้ง',
+      confirmButtonText: 'ตกลง'
+    });
+
+    // Load Survey Data
+    async function loadSurveyData() {
+      console.log('=== Load Survey Data ===');
+      console.log('Ticket ID from URL:', ticketId);
+
+      if (!ticketId) {
+        showError('ไม่พบหมายเลข Ticket กรุณาตรวจสอบ URL');
+        return;
+      }
+
+      try {
+        const apiUrl = `/api/survey/${ticketId}`;
+        console.log('Fetching:', apiUrl);
+
+        const response = await fetch(apiUrl);
+        console.log('Response status:', response.status);
+
+        const result = await response.json();
+        console.log('Result:', result);
+
+        if (!result.success) {
+          showError(result.message || 'ไม่สามารถโหลดข้อมูลได้');
+          return;
+        }
+
+        const data = result.data;
+        console.log('Survey data loaded:', data);
+
+        // Fill reference info
+        document.getElementById('ref-ticket-number').textContent = data.ticket_number || '';
+        document.getElementById('ref-product-name').textContent = `${data.product_name || ''} ${data.model_fg || ''}`.trim();
+        document.getElementById('ref-service-date').textContent = data.service_date
+          ? new Date(data.service_date).toLocaleDateString('th-TH')
+          : '';
+        document.getElementById('ref-service-team').textContent = data.service_team_name || '';
+        document.getElementById('ticket_id').value = data.ticket_id || ticketId;
+
+        // Show survey form
+        loadingEl.classList.add('hidden');
+        surveyContainerEl.classList.remove('hidden');
+      } catch (error) {
+        showError('เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง');
+        console.error('Error:', error);
+      }
+    }
+
+    // Submit Survey (✅ ใช้ SweetAlert2 แทน alert)
+    surveyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // เช็ค required แบบเร็ว ๆ (กันกรณี browser บางตัวไม่โชว์)
+      const q1 = surveyForm.querySelector('input[name="q1_csat"]:checked');
+      const q2 = surveyForm.querySelector('input[name="q2_nps"]:checked');
+      if (!q1 || !q2) {
+        await Swal.fire({
+          icon: 'warning',
+          title: 'กรุณากรอกข้อมูลให้ครบ',
+          text: 'โปรดให้คะแนนข้อ 1 และเลือกคะแนนข้อ 2 ก่อนส่งแบบสอบถาม',
+          confirmButtonText: 'ตกลง'
+        });
+        return;
+      }
+
+      const confirm = await Swal.fire({
+        icon: 'question',
+        title: 'ยืนยันการส่งแบบสอบถาม?',
+        text: 'เมื่อส่งแล้วจะไม่สามารถแก้ไขได้',
+        showCancelButton: true,
+        confirmButtonText: 'ส่งแบบสอบถาม',
+        cancelButtonText: 'ยกเลิก'
+      });
+
+      if (!confirm.isConfirmed) return;
+
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
+
+      try {
+        const formData = new FormData(surveyForm);
+        const data = Object.fromEntries(formData.entries());
+
+        data.ticket_id = Number(data.ticket_id || ticketId);
+
+        // ถ้าไม่ได้เลือก "มี" ให้ล้างรายละเอียด
+        if (data.q6_contact_issue !== 'มี') data.q6_issue_detail = '';
+
+        // loading Swal
+        Swal.fire({
+          title: 'กำลังส่งแบบสอบถาม...',
+          allowOutsideClick: false,
+          didOpen: () => Swal.showLoading()
+        });
+
+        const response = await fetch(`/api/survey/${ticketId}/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          Swal.close();
+          await swalError('ไม่สามารถส่งแบบสอบถามได้', result.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>ส่งแบบสอบถาม';
+          return;
+        }
+
+        Swal.close();
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'ขอบคุณค่ะ',
+          text: 'ระบบบันทึกแบบสอบถามเรียบร้อยแล้ว',
+          confirmButtonText: 'ปิด'
+        });
+
+        surveyContainerEl.classList.add('hidden');
+        successEl.classList.remove('hidden');
+      } catch (error) {
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาด', 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>ส่งแบบสอบถาม';
+        console.error('Error:', error);
+      }
+    });
+
+    // Show Error
+    function showError(message) {
+      loadingEl.classList.add('hidden');
+      errorEl.classList.remove('hidden');
+      document.getElementById('error-message').textContent = message;
+    }
+
+    // ✅ init: โหลด settings ก่อน แล้วค่อยโหลดข้อมูล ticket
+    (async () => {
+      const settings = await loadSurveySettings();
+      applySurveySettings(settings);
+      loadSurveyData();
+    })();
+  </script>
+
+</body>
+</html>

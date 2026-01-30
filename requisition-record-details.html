@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>บันทึกรายละเอียดอะไหล่ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root {
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  <script src="/js/responsive-nav.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <!-- Loading State -->
+  <div id="loading" class="container mx-auto p-6 mt-8">
+    <div class="bg-white rounded-lg shadow-md p-8 text-center">
+      <i class="fas fa-spinner fa-spin text-4xl text-orange-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div id="content" class="container mx-auto p-6 mt-8 hidden">
+    <!-- Page Header -->
+    <div class="mb-6 flex justify-between items-center flex-wrap gap-4">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-800">
+          <i class="fas fa-clipboard-list text-orange-600 mr-3"></i>
+          บันทึกรายละเอียดอะไหล่
+        </h1>
+        <p class="text-gray-600 mt-2" id="requisition-info">
+          ใบเบิกเลขที่: <span id="requisition-number" class="font-semibold">-</span>
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="goBack()"
+          class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition">
+          <i class="fas fa-arrow-left mr-2"></i>กลับ
+        </button>
+      </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6">
+      <div class="flex items-start">
+        <i class="fas fa-info-circle text-blue-500 mt-1 mr-3"></i>
+        <div>
+          <p class="font-semibold text-blue-800">คำแนะนำ:</p>
+          <ul class="text-sm text-blue-700 mt-2 list-disc list-inside">
+            <li>กรุณาบันทึกข้อมูลให้ครบถ้วนสำหรับทุกอะไหล่</li>
+            <li>ต้องระบุประเภทแหล่งที่มา (ไม่ถอด/ถอดจากสินค้าอื่น)</li>
+            <li>ต้องอัปโหลดรูปภาพอะไหล่ทุกรายการ</li>
+            <li>หากถอดจากสินค้าอื่น ต้องอัปโหลดรูปสินค้าที่ถอดมาด้วย</li>
+            <li>ต้องระบุหมายเหตุ/รายละเอียด/สภาพ ทุกรายการ</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spare Parts List -->
+    <div id="spare-parts-container" class="space-y-6">
+      <!-- Dynamically populated -->
+    </div>
+
+    <!-- Submit Button -->
+    <div class="mt-8 flex justify-end gap-4">
+      <button onclick="goBack()"
+        class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg transition">
+        <i class="fas fa-times mr-2"></i>ยกเลิก
+      </button>
+      <button onclick="saveAllDetails()"
+        class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition">
+        <i class="fas fa-save mr-2"></i>บันทึกทั้งหมด
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null;
+    let requisitionId = null;
+    let requisitionData = null;
+    let spareParts = [];
+
+    // ========== Swal Helpers ==========
+    function swalLoading(title = 'กำลังทำรายการ...') {
+      Swal.fire({ title, allowOutsideClick:false, allowEscapeKey:false, didOpen: () => Swal.showLoading() });
+    }
+    function swalError(title='เกิดข้อผิดพลาด', text='') { return Swal.fire({ icon:'error', title, text }); }
+    function swalSuccess(title='สำเร็จ', text='') { return Swal.fire({ icon:'success', title, text }); }
+    function swalInfo(title, text='') { return Swal.fire({ icon:'info', title, text }); }
+
+    // ========== Auth ==========
+    async function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+      if (!token || !user?.email) {
+        await swalInfo('กรุณาเข้าสู่ระบบก่อน');
+        window.location.href = '/login-test.html';
+        return false;
+      }
+
+      currentUser = user;
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    // ========== Data Loading ==========
+    async function loadRequisition() {
+      const res = await axios.get(`${API_URL}/requisitions/${requisitionId}`);
+      if (!res.data?.success) throw new Error(res.data?.message || 'โหลดใบเบิกไม่สำเร็จ');
+      return res.data.data;
+    }
+
+    async function loadSpareParts(ticketId) {
+      const res = await axios.get(`${API_URL}/tickets/${ticketId}/spare-parts`);
+      const rows = res?.data?.data;
+      return Array.isArray(rows) ? rows : [];
+    }
+
+    // ========== Render Spare Parts Forms ==========
+    function renderSparePartsForm() {
+      const container = document.getElementById('spare-parts-container');
+      container.innerHTML = '';
+
+      if (!spareParts.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-lg shadow-md p-8 text-center">
+            <i class="fas fa-box-open text-4xl text-gray-400 mb-4"></i>
+            <p class="text-gray-500">ไม่พบรายการอะไหล่</p>
+          </div>
+        `;
+        return;
+      }
+
+      spareParts.forEach((part, index) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-lg shadow-md p-6';
+        card.id = `part-card-${index}`;
+        
+        card.innerHTML = `
+          <div class="mb-4 border-b pb-4">
+            <h3 class="text-xl font-bold text-gray-800">
+              <i class="fas fa-cog text-orange-600 mr-2"></i>
+              ${part.part_name || part.spare_part_name || 'อะไหล่'}
+            </h3>
+            <p class="text-sm text-gray-600 mt-1">
+              รหัส: ${part.part_code || part.spare_part_code || '-'} | 
+              จำนวนเบิก: ${part.quantity || part.quantity_requested || 0} ${part.unit || 'ชิ้น'}
+            </p>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Source Type -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                ประเภทแหล่งที่มาอะไหล่ <span class="text-red-500">*</span>
+              </label>
+              <select id="source-type-${index}" 
+                onchange="toggleSourceFields(${index})"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                <option value="">-- เลือกประเภท --</option>
+                <option value="not_disassembled">ไม่ถอดจากสินค้าอื่น</option>
+                <option value="disassembled">ถอดจากสินค้าอื่น</option>
+              </select>
+            </div>
+
+            <!-- Part Image -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                รูปภาพอะไหล่ <span class="text-red-500">*</span>
+              </label>
+              <input type="file" 
+                id="part-image-${index}"
+                accept="image/*"
+                onchange="previewImage(${index}, 'part')"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+              <div id="part-image-preview-${index}" class="mt-2"></div>
+            </div>
+
+            <!-- Disassembled Product Image (conditional) -->
+            <div id="disassembled-container-${index}" class="hidden">
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                รูปสินค้าที่ถอดมา <span class="text-red-500">*</span>
+              </label>
+              <input type="file" 
+                id="product-image-${index}"
+                accept="image/*"
+                onchange="previewImage(${index}, 'product')"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+              <div id="product-image-preview-${index}" class="mt-2"></div>
+            </div>
+
+            <!-- Notes -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                หมายเหตุ / รายละเอียด / สภาพ / เหตุผล <span class="text-red-500">*</span>
+              </label>
+              <textarea id="notes-${index}"
+                rows="3"
+                placeholder="ระบุรายละเอียด สภาพอะไหล่ หรือเหตุผลในการเลือกแหล่งที่มา..."
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"></textarea>
+            </div>
+
+            <!-- Validation Status -->
+            <div id="validation-${index}" class="hidden">
+              <div class="flex items-center text-sm">
+                <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                <span class="text-green-700">ข้อมูลครบถ้วน</span>
+              </div>
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(card);
+      });
+    }
+
+    // ========== Image Preview ==========
+    function previewImage(index, type) {
+      const fileInput = document.getElementById(`${type}-image-${index}`);
+      const preview = document.getElementById(`${type}-image-preview-${index}`);
+      
+      if (!fileInput.files || !fileInput.files[0]) {
+        preview.innerHTML = '';
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+      
+      reader.onload = (e) => {
+        preview.innerHTML = `
+          <div class="relative inline-block">
+            <img src="${e.target.result}" 
+              class="w-32 h-32 object-cover rounded-lg border border-gray-300"
+              alt="Preview">
+            <button onclick="clearImage(${index}, '${type}')"
+              class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600">
+              <i class="fas fa-times text-xs"></i>
+            </button>
+          </div>
+        `;
+      };
+      
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage(index, type) {
+      document.getElementById(`${type}-image-${index}`).value = '';
+      document.getElementById(`${type}-image-preview-${index}`).innerHTML = '';
+    }
+
+    // ========== Toggle Source Fields ==========
+    function toggleSourceFields(index) {
+      const sourceType = document.getElementById(`source-type-${index}`).value;
+      const disassembledContainer = document.getElementById(`disassembled-container-${index}`);
+      
+      if (sourceType === 'disassembled') {
+        disassembledContainer.classList.remove('hidden');
+      } else {
+        disassembledContainer.classList.add('hidden');
+        // Clear product image if hidden
+        clearImage(index, 'product');
+      }
+    }
+
+    // ========== Validation ==========
+    function validatePart(index) {
+      const sourceType = document.getElementById(`source-type-${index}`).value;
+      const partImage = document.getElementById(`part-image-${index}`).files[0];
+      const notes = document.getElementById(`notes-${index}`).value.trim();
+      
+      const errors = [];
+      
+      if (!sourceType) {
+        errors.push('ประเภทแหล่งที่มา');
+      }
+      
+      if (!partImage) {
+        errors.push('รูปภาพอะไหล่');
+      }
+      
+      if (sourceType === 'disassembled') {
+        const productImage = document.getElementById(`product-image-${index}`).files[0];
+        if (!productImage) {
+          errors.push('รูปสินค้าที่ถอดมา');
+        }
+      }
+      
+      if (!notes) {
+        errors.push('หมายเหตุ/รายละเอียด');
+      }
+      
+      return {
+        valid: errors.length === 0,
+        errors,
+        data: {
+          sourceType,
+          partImage,
+          productImage: sourceType === 'disassembled' ? document.getElementById(`product-image-${index}`).files[0] : null,
+          notes
+        }
+      };
+    }
+
+    function validateAllParts() {
+      const results = [];
+      const errors = [];
+      
+      spareParts.forEach((part, index) => {
+        const validation = validatePart(index);
+        results.push(validation);
+        
+        if (!validation.valid) {
+          const partName = part.part_name || part.spare_part_name || `อะไหล่ #${index + 1}`;
+          errors.push(`${partName}: ขาดข้อมูล ${validation.errors.join(', ')}`);
+        }
+      });
+      
+      return { valid: errors.length === 0, errors, results };
+    }
+
+    // ========== Upload Images ==========
+    async function uploadImage(file) {
+      const formData = new FormData();
+      formData.append('image', file);
+      
+      const res = await axios.post(`${API_URL}/upload/image`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || 'อัปโหลดรูปภาพไม่สำเร็จ');
+      }
+      
+      return res.data.data.url;
+    }
+
+    // ========== Save All Details ==========
+    async function saveAllDetails() {
+      try {
+        // Validate all parts
+        const validationResult = validateAllParts();
+        
+        if (!validationResult.valid) {
+          await swalError('ข้อมูลไม่ครบถ้วน', validationResult.errors.join('<br>'));
+          return;
+        }
+
+        // Confirm
+        const result = await Swal.fire({
+          title: 'ยืนยันการบันทึก',
+          text: 'คุณต้องการบันทึกรายละเอียดอะไหล่ทั้งหมดใช่หรือไม่?',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'ยืนยัน',
+          cancelButtonText: 'ยกเลิก'
+        });
+
+        if (!result.isConfirmed) return;
+
+        swalLoading('กำลังบันทึกข้อมูล...');
+
+        // Upload images and collect data
+        const detailsData = [];
+        
+        for (let index = 0; index < spareParts.length; index++) {
+          const part = spareParts[index];
+          const partValidation = validationResult.results[index];
+          
+          // Upload part image
+          const partImageUrl = await uploadImage(partValidation.data.partImage);
+          
+          // Upload product image if disassembled
+          let productImageUrl = null;
+          if (partValidation.data.productImage) {
+            productImageUrl = await uploadImage(partValidation.data.productImage);
+          }
+          
+          detailsData.push({
+            spare_part_id: part.id,
+            part_code: part.part_code || part.spare_part_code,
+            part_name: part.part_name || part.spare_part_name,
+            source_type: partValidation.data.sourceType,
+            part_image_url: partImageUrl,
+            product_image_url: productImageUrl,
+            notes: partValidation.data.notes
+          });
+        }
+
+        // Save to backend
+        const response = await axios.post(
+          `${API_URL}/requisitions/${requisitionId}/record-details`,
+          { details: detailsData }
+        );
+
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || 'บันทึกไม่สำเร็จ');
+        }
+
+        await swalSuccess('สำเร็จ!', 'บันทึกรายละเอียดอะไหล่เรียบร้อยแล้ว');
+        window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+        
+      } catch (error) {
+        console.error('Save error:', error);
+        Swal.close();
+        await swalError('เกิดข้อผิดพลาด', error.response?.data?.message || error.message);
+      }
+    }
+
+    // ========== Navigation ==========
+    function goBack() {
+      window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+    }
+
+    // ========== Init ==========
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav();
+      if (!await checkAuth()) return;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      requisitionId = urlParams.get('id');
+
+      if (!requisitionId) {
+        await swalError('ไม่พบเลขที่ใบเบิก');
+        window.location.href = '/requisitions.html';
+        return;
+      }
+
+      try {
+        swalLoading('กำลังโหลดข้อมูล...');
+
+        // Load requisition
+        requisitionData = await loadRequisition();
+        
+        // Check status
+        if (!['acknowledged', 'warehouse_detail_required'].includes(requisitionData.status)) {
+          await swalInfo('ไม่สามารถแก้ไขได้', 'ใบเบิกอยู่ในสถานะที่ไม่สามารถบันทึกรายละเอียดได้');
+          window.location.href = `/requisition-detail.html?id=${requisitionId}`;
+          return;
+        }
+
+        document.getElementById('requisition-number').textContent = requisitionData.requisition_number || `RQ-${requisitionId}`;
+
+        // Load spare parts
+        spareParts = await loadSpareParts(requisitionData.ticket_id);
+        renderSparePartsForm();
+
+        Swal.close();
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('content').classList.remove('hidden');
+        
+      } catch (err) {
+        console.error(err);
+        Swal.close();
+        await swalError('โหลดข้อมูลไม่สำเร็จ', err.response?.data?.message || err.message);
+        window.location.href = '/requisitions.html';
+      }
+    });
+  </script>
+    <script src="/js/role-auth.js"></script>
+</body>
+</html>

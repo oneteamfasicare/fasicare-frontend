@@ -1,0 +1,587 @@
+<!-- =========================================================
+  requisitions.html (อัปเดตแล้ว)
+  ✅ เพิ่มปุ่ม "เอกสาร" ในคอลัมน์จัดการ
+  ✅ ปุ่ม "ลบ" แสดงทุกสถานะ (ลบได้เสมอ)
+  ✅ กดแล้วไปหน้า /requisiton-print.html?requisition_id=...&ticket_id=...
+  ⚠️ หมายเหตุ: ไฟล์ปลายทางคุณสะกดเป็น requisiton-print.html (ขาด i)
+     ต้องให้ชื่อไฟล์ตรงกันทั้งระบบ
+========================================================= -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <script src="/js/url-helpers.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายการใบเบิกอะไหล่ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+  <script src="/js/auth-handler.js"></script>
+
+  <!-- Requisition Workflow -->
+  <script src="/js/requisition-workflow.js"></script>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <div class="max-w-7xl mx-auto mt-5 px-4 mb-10">
+
+    <!-- Page Header -->
+    <div class="mb-6 flex justify-between items-center">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-800">
+          <i class="fas fa-clipboard-list text-purple-600 mr-3"></i>
+          รายการใบเบิกอะไหล่
+        </h1>
+        <p class="text-gray-600 mt-2">จัดการใบเบิกอะไหล่และตรวจสอบสถานะ</p>
+      </div>
+
+      <button onclick="createNewRequisition()"
+        class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg shadow-lg transition">
+        <i class="fas fa-plus mr-2"></i>สร้างใบเบิกใหม่
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <h3 class="text-lg font-bold text-gray-800 mb-4">
+        <i class="fas fa-filter mr-2"></i>กรองข้อมูล
+      </h3>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">สถานะ</label>
+          <select id="filter-status"
+            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500"
+            onchange="loadRequisitions()">
+            <option value="">ทั้งหมด</option>
+            <optgroup label="Workflow ใหม่">
+              <option value="new">รอคลังรับเรื่อง</option>
+              <option value="acknowledged">คลังรับเรื่องแล้ว</option>
+              <option value="warehouse_detail_required">รอบันทึกรายละเอียด</option>
+              <option value="ready_for_next">รายละเอียดครบแล้ว</option>
+              <option value="ready_to_issue">พร้อมจ่าย</option>
+              <option value="waiting_purchase">รอจัดซื้อ</option>
+              <option value="waiting_accounting">รอบัญชี</option>
+              <option value="issued">จ่ายแล้ว</option>
+              <option value="fulfilled">เสร็จสิ้น</option>
+              <option value="closed">ปิดแล้ว</option>
+            </optgroup>
+            <optgroup label="ระบบเดิม">
+              <option value="draft">ร่าง</option>
+              <option value="submitted">เบิกแล้ว</option>
+              <option value="in_use">ใช้งานแล้ว</option>
+              <option value="pending_return">ค้างคืน</option>
+              <option value="returned">คืนครบแล้ว</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">เลขที่ Ticket</label>
+          <input type="text" id="filter-ticket" placeholder="TK-2024-001"
+            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">ช่างผู้เบิก</label>
+          <select id="filter-technician"
+            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500"
+            onchange="loadRequisitions()">
+            <option value="">ทั้งหมด</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button onclick="clearFilters()"
+            class="w-full bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition">
+            <i class="fas fa-times mr-2"></i>ล้างตัวกรอง
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">ทั้งหมด</p>
+            <p class="text-3xl font-bold text-gray-800" id="stat-total">0</p>
+          </div>
+          <div class="bg-blue-100 p-4 rounded-full">
+            <i class="fas fa-clipboard-list text-blue-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">เบิกแล้ว</p>
+            <p class="text-3xl font-bold text-green-600" id="stat-submitted">0</p>
+          </div>
+          <div class="bg-green-100 p-4 rounded-full">
+            <i class="fas fa-check-circle text-green-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">ค้างคืน</p>
+            <p class="text-3xl font-bold text-red-600" id="stat-pending">0</p>
+          </div>
+          <div class="bg-red-100 p-4 rounded-full">
+            <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-gray-600 text-sm">คืนครบแล้ว</p>
+            <p class="text-3xl font-bold text-purple-600" id="stat-returned">0</p>
+          </div>
+          <div class="bg-purple-100 p-4 rounded-full">
+            <i class="fas fa-check-double text-purple-600 text-2xl"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading" class="text-center py-12">
+      <i class="fas fa-spinner fa-spin text-4xl text-purple-600 mb-4"></i>
+      <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+    </div>
+
+    <!-- Requisitions List -->
+    <div id="requisitions-list" class="hidden">
+      <div class="bg-white rounded-lg shadow-md overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เลขที่ใบเบิก</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ticket</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ช่างผู้เบิก</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">วันที่เบิก</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รายการ</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ค้างคืน</th>
+                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="requisitions-tbody" class="bg-white divide-y divide-gray-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden text-center py-12">
+        <i class="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
+        <p class="text-gray-500 text-lg">ไม่พบรายการใบเบิก</p>
+        <button onclick="clearFilters()" class="mt-4 text-purple-600 hover:text-purple-800">
+          ล้างตัวกรองและแสดงทั้งหมด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUser = null
+    let userRole = null
+    let allRequisitions = [] 
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token')
+      const user = JSON.parse(localStorage.getItem('user') || '{}')
+
+      if (!token || !user.email) {
+        alert('กรุณาเข้าสู่ระบบก่อน')
+        window.location.href = '/login-test.html'
+        return false
+      }
+
+      currentUser = user
+      userRole = user.role || null
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      return true
+    }
+
+    // ✅ ไปหน้าเอกสาร (print page)
+    function openRequisitionDocument(requisitionId, ticketId) {
+      if (!requisitionId) return
+      const params = new URLSearchParams()
+      params.set('requisition_id', String(requisitionId))
+      if (ticketId !== undefined && ticketId !== null && ticketId !== '') {
+        params.set('ticket_id', String(ticketId))
+      }
+      // ชื่อไฟล์ปลายทางตามที่คุณบอก: requisiton-print.html
+      window.location.href = `/requisiton-print.html?${params.toString()}`
+    }
+
+    // Load technicians for filter
+    async function loadTechnicians() {
+      try {
+        // ✅ Use /users/technicians endpoint (no permission required)
+        const response = await axios.get(`${API_URL}/users/technicians`)
+        const technicians = response.data.technicians || []
+
+        const select = document.getElementById('filter-technician')
+        technicians.forEach(tech => {
+          const option = document.createElement('option')
+          option.value = tech.id
+          option.textContent = tech.full_name || tech.name || tech.email
+          select.appendChild(option)
+        })
+      } catch (error) {
+        console.error('Error loading technicians:', error)
+      }
+    }
+
+    // Load requisitions
+    async function loadRequisitions() {
+      try {
+        document.getElementById('loading').classList.remove('hidden')
+        document.getElementById('requisitions-list').classList.add('hidden')
+
+        const status = document.getElementById('filter-status').value
+        const ticketNumber = document.getElementById('filter-ticket').value
+        const technicianId = document.getElementById('filter-technician').value
+
+        let queryParams = []
+        if (status) queryParams.push(`status=${encodeURIComponent(status)}`)
+        if (technicianId) queryParams.push(`technician_id=${encodeURIComponent(technicianId)}`)
+
+        const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : ''
+
+        const response = await axios.get(`${API_URL}/requisitions${queryString}`)
+        let requisitions = response.data.data || []
+
+        if (ticketNumber) {
+          requisitions = requisitions.filter(r =>
+            r.ticket_number && r.ticket_number.toLowerCase().includes(ticketNumber.toLowerCase())
+          )
+        }
+
+        allRequisitions = requisitions
+
+        displayRequisitions(requisitions)
+        updateStats(requisitions)
+
+        document.getElementById('loading').classList.add('hidden')
+        document.getElementById('requisitions-list').classList.remove('hidden')
+
+      } catch (error) {
+        console.error('Error loading requisitions:', error)
+        document.getElementById('loading').innerHTML = `
+          <div class="text-center py-12">
+            <i class="fas fa-exclamation-circle text-4xl text-red-500 mb-4"></i>
+            <p class="text-red-600">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
+          </div>
+        `
+      }
+    }
+
+    // Display requisitions
+    function displayRequisitions(requisitions) {
+      const tbody = document.getElementById('requisitions-tbody')
+      const emptyState = document.getElementById('empty-state')
+
+      tbody.innerHTML = ''
+
+      if (requisitions.length === 0) {
+        emptyState.classList.remove('hidden')
+        return
+      }
+
+      emptyState.classList.add('hidden')
+
+      requisitions.forEach(req => {
+        const row = document.createElement('tr')
+        row.className = 'hover:bg-gray-50 transition'
+
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm font-medium text-gray-900">${req.requisition_number}</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-blue-600 hover:text-blue-800 cursor-pointer" onclick="viewTicket(${req.ticket_id})">
+              ${req.ticket_number || '-'}
+            </div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-900">${req.technician_name || '-'}</div>
+            <div class="text-xs text-gray-500">${req.technician_email || ''}</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-900">${formatDate(req.requisition_date)}</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            ${getStatusBadge(req.status)}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-900">
+              ${(req.total_items ?? 0)} รายการ
+            </div>
+            <div class="text-xs text-gray-500">
+              เบิก ${(req.total_quantity_requested ?? 0)} ${req.total_quantity_used ? `/ ใช้ ${req.total_quantity_used}` : ''}
+            </div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            ${(req.total_quantity_pending > 0)
+              ? `<span class="text-red-600 font-semibold">${req.total_quantity_pending} ชิ้น</span>`
+              : `<span class="text-green-600">-</span>`
+            }
+            ${req.days_pending ? `<div class="text-xs text-red-500">${req.days_pending} วัน</div>` : ''}
+          </td>
+
+          <!-- ✅ จัดการ: ลบได้เสมอ -->
+          <td class="px-6 py-4 whitespace-nowrap text-center">
+            <button onclick="viewRequisition(${req.id})" class="text-blue-600 hover:text-blue-800 mr-3" title="ดูรายละเอียด">
+              <i class="fas fa-eye"></i>
+            </button>
+
+            <!-- ✅ ปุ่มเอกสาร -->
+            <button onclick="openRequisitionDocument(${req.id}, ${req.ticket_id})" class="text-purple-600 hover:text-purple-800 mr-3" title="เอกสารใบเบิก">
+              <i class="fas fa-file-alt"></i>
+            </button>
+
+            <!-- 🔥 NEW: ปุ่มรับเรื่อง (สำหรับคลัง เฉพาะสถานะ 'new') -->
+            ${req.status === 'new' && (userRole === 'warehouse' || userRole === 'admin') ? `
+              <button onclick="acknowledgeRequisition(${req.id})" class="text-green-600 hover:text-green-800 mr-3" title="รับเรื่อง">
+                <i class="fas fa-check-circle"></i> รับเรื่อง
+              </button>
+            ` : ''}
+
+            <!-- ✅ แก้ไข (เฉพาะ draft หรือ new ที่ยังไม่ acknowledge) -->
+            ${(req.status === 'draft' || req.status === 'new') ? `
+              <button onclick="editRequisition(${req.id})" class="text-yellow-600 hover:text-yellow-800 mr-3" title="แก้ไข">
+                <i class="fas fa-edit"></i>
+              </button>
+            ` : ''}
+
+            <!-- ✅ ลบ (ทุกสถานะ) -->
+            <button onclick="deleteRequisition(${req.id})" class="text-red-600 hover:text-red-800" title="ลบ">
+              <i class="fas fa-trash"></i>
+            </button>
+          </td>
+        `
+
+        tbody.appendChild(row)
+      })
+    }
+
+    // Update statistics
+    function updateStats(requisitions) {
+      document.getElementById('stat-total').textContent = requisitions.length
+      document.getElementById('stat-submitted').textContent =
+        requisitions.filter(r => r.status === 'submitted').length
+      document.getElementById('stat-pending').textContent =
+        requisitions.filter(r => r.status === 'pending_return').length
+      document.getElementById('stat-returned').textContent =
+        requisitions.filter(r => r.status === 'returned').length
+    }
+
+    // Get status badge HTML
+    function getStatusBadge(status) {
+      // Use workflow badges if available
+      if (typeof getWorkflowStatusBadge === 'function') {
+        const workflowBadge = getWorkflowStatusBadge(status);
+        // Convert to smaller size for table
+        return workflowBadge.replace('px-4 py-2', 'px-2 py-1').replace('text-sm', 'text-xs');
+      }
+
+      // Fallback badges
+      const badges = {
+        'new': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">ใบเบิกใหม่</span>',
+        'acknowledged': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800">รับเรื่องแล้ว</span>',
+        'draft': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">ร่าง</span>',
+        'submitted': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">เบิกแล้ว</span>',
+        'in_use': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">ใช้งานแล้ว</span>',
+        'pending_return': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">ค้างคืน</span>',
+        'returned': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">คืนครบแล้ว</span>',
+        'cancelled': '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">ยกเลิก</span>',
+      }
+      return badges[status] || status
+    }
+
+    // Format date
+    function formatDate(dateString) {
+      if (!dateString) return '-'
+      const date = new Date(dateString)
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    }
+
+    // Clear filters
+    function clearFilters() {
+      document.getElementById('filter-status').value = ''
+      document.getElementById('filter-ticket').value = ''
+      document.getElementById('filter-technician').value = ''
+      loadRequisitions()
+    }
+
+    // Navigation functions
+    function createNewRequisition() { window.location.href = '/requisition-form.html' }
+    function viewRequisition(id) { window.location.href = `/requisition-detail.html?id=${id}` }
+    function editRequisition(id) { window.location.href = `/requisition-form.html?id=${id}` }
+    function viewTicket(ticketId) { window.location.href = `/ticket-detail.html?id=${ticketId}` }
+
+    async function deleteRequisition(id) {
+      try {
+        // Get requisition details first
+        const response = await axios.get(`${API_URL}/requisitions/${id}`);
+        const requisition = response.data.data || response.data.requisition;
+        
+        if (!requisition) {
+          return Swal.fire({
+            icon: 'error',
+            title: 'ไม่พบข้อมูล',
+            text: 'ไม่พบข้อมูลใบเบิกที่ต้องการลบ'
+          });
+        }
+
+        // ✅ If status = 'new' → Actually delete
+        if (requisition.status === 'new') {
+          const confirmDelete = await Swal.fire({
+            icon: 'warning',
+            title: 'ยืนยันการลบ?',
+            text: `คุณต้องการลบใบเบิก ${requisition.requisition_number} ใช่หรือไม่?`,
+            showCancelButton: true,
+            confirmButtonText: 'ลบ',
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'ยกเลิก',
+            cancelButtonColor: '#6b7280'
+          });
+
+          if (!confirmDelete.isConfirmed) return;
+
+          await axios.delete(`${API_URL}/requisitions/${id}`);
+          
+          await Swal.fire({
+            icon: 'success',
+            title: 'ลบเรียบร้อย',
+            text: 'ลบใบเบิกเรียบร้อยแล้ว',
+            timer: 2000,
+            showConfirmButton: false
+          });
+          
+          loadRequisitions();
+          return;
+        }
+
+        // ✅ If status != 'new' → Cancel with reason
+        const { value: cancelReason } = await Swal.fire({
+          icon: 'warning',
+          title: 'ยกเลิกใบเบิก',
+          html: `
+            <p class="mb-4 text-gray-700">ใบเบิก <strong>${requisition.requisition_number}</strong> มีสถานะ <strong>${requisition.status}</strong></p>
+            <p class="mb-4 text-gray-700">ไม่สามารถลบได้ แต่สามารถยกเลิกได้</p>
+            <p class="mb-2 text-gray-700 text-left">กรุณาระบุเหตุผลในการยกเลิก:</p>
+          `,
+          input: 'textarea',
+          inputPlaceholder: 'เช่น: สั่งผิด, เปลี่ยนแปลงแผนงาน, ไม่จำเป็นต้องใช้แล้ว...',
+          inputAttributes: {
+            'aria-label': 'เหตุผลในการยกเลิก',
+            style: 'min-height: 100px;'
+          },
+          showCancelButton: true,
+          confirmButtonText: 'ยกเลิกใบเบิก',
+          confirmButtonColor: '#d33',
+          cancelButtonText: 'ปิด',
+          cancelButtonColor: '#6b7280',
+          inputValidator: (value) => {
+            if (!value || value.trim() === '') {
+              return 'กรุณาระบุเหตุผลในการยกเลิก';
+            }
+          }
+        });
+
+        if (!cancelReason) return;
+
+        // ✅ Send cancel_reason as query parameter
+        await axios.delete(`${API_URL}/requisitions/${id}?cancel_reason=${encodeURIComponent(cancelReason)}`);
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'ยกเลิกเรียบร้อย',
+          text: 'ยกเลิกใบเบิกเรียบร้อยแล้ว',
+          timer: 2000,
+          showConfirmButton: false
+        });
+
+        loadRequisitions();
+
+      } catch (error) {
+        console.error('Error deleting/cancelling requisition:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาด',
+          text: error.response?.data?.message || 'เกิดข้อผิดพลาดในการดำเนินการ'
+        });
+      }
+    }
+
+    // 🔥 NEW: Acknowledge requisition (คลังรับเรื่อง)
+    async function acknowledgeRequisition(id) {
+      if (!confirm('คุณต้องการรับเรื่องใบเบิกนี้ใช่หรือไม่?')) return
+      try {
+        const response = await axios.post(`${API_URL}/requisitions/${id}/acknowledge`)
+        if (response.data.success) {
+          alert('รับเรื่องใบเบิกเรียบร้อยแล้ว')
+          loadRequisitions()
+        } else {
+          alert(response.data.message || 'เกิดข้อผิดพลาด')
+        }
+      } catch (error) {
+        console.error('Error acknowledging requisition:', error)
+        alert(error.response?.data?.message || 'เกิดข้อผิดพลาดในการรับเรื่อง')
+      }
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function () {
+      if (typeof initResponsiveNav === 'function') initResponsiveNav()
+      if (checkAuth()) {
+        loadTechnicians()
+        loadRequisitions()
+      }
+    })
+  </script>
+</body>
+</html>

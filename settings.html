@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตั้งค่าระบบ - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    .tab-button { border-bottom-width: 2px; border-color: transparent; color: #6b7280; }
+    .tab-button:hover { color: #374151; border-color: #d1d5db; }
+    .tab-button.active { border-color: #0d9488; color: #0d9488; }
+  </style>
+</head>
+
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+  <!-- Navigation -->
+  <nav class="bg-teal-600 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center">
+          <i class="fas fa-cog text-2xl mr-3"></i>
+          <span class="text-xl font-bold">ตั้งค่าระบบ</span>
+        </div>
+        <div class="flex items-center space-x-4">
+          <a href="/dashboard-test.html" class="hover:bg-teal-700 px-3 py-2 rounded-md">
+            <i class="fas fa-home mr-2"></i>Dashboard
+          </a>
+          <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-md">
+            <i class="fas fa-sign-out-alt mr-2"></i>ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Tabs -->
+    <div class="bg-white rounded-lg shadow-md mb-6">
+      <div class="border-b border-gray-200">
+        <nav class="flex -mb-px">
+          <button onclick="switchTab('problem-types')" id="tab-problem-types"
+            class="tab-button active px-6 py-4 text-sm font-medium border-b-2">
+            <i class="fas fa-exclamation-triangle mr-2"></i>
+            ประเภทปัญหา
+          </button>
+          <button onclick="switchTab('status')" id="tab-status"
+            class="tab-button px-6 py-4 text-sm font-medium border-b-2">
+            <i class="fas fa-flag mr-2"></i>
+            สถานะ
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Problem Types Section -->
+    <div id="section-problem-types" class="section-content">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-2xl font-bold text-gray-800">
+            <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+            จัดการประเภทปัญหา
+          </h2>
+          <button onclick="openAddModal('problem-types')"
+            class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg flex items-center">
+            <i class="fas fa-plus mr-2"></i>เพิ่มประเภทปัญหา
+          </button>
+        </div>
+
+        <!-- Show inactive toggle -->
+        <div class="flex items-center justify-end mb-4">
+          <label class="flex items-center space-x-2 text-sm text-gray-600 cursor-pointer select-none">
+            <input id="toggle-show-inactive-problem" type="checkbox" class="w-4 h-4" />
+            <span>แสดงรายการที่ปิดใช้งาน</span>
+          </label>
+        </div>
+
+        <div id="problem-types-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- Status Section -->
+    <div id="section-status" class="section-content hidden">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-2xl font-bold text-gray-800">
+            <i class="fas fa-flag text-blue-500 mr-2"></i>
+            จัดการสถานะ
+          </h2>
+          <button onclick="openAddModal('status')"
+            class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg flex items-center">
+            <i class="fas fa-plus mr-2"></i>เพิ่มสถานะ
+          </button>
+        </div>
+
+        <!-- Show inactive toggle -->
+        <div class="flex items-center justify-end mb-4">
+          <label class="flex items-center space-x-2 text-sm text-gray-600 cursor-pointer select-none">
+            <input id="toggle-show-inactive-status" type="checkbox" class="w-4 h-4" />
+            <span>แสดงรายการที่ปิดใช้งาน</span>
+          </label>
+        </div>
+
+        <div id="status-list" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+      <div class="flex items-center justify-between p-6 border-b">
+        <h3 id="modal-title" class="text-xl font-bold text-gray-800"></h3>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <form id="edit-form" class="p-6 space-y-4">
+        <input type="hidden" id="edit-id" />
+        <input type="hidden" id="edit-type" />
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            <span id="label-name">ชื่อ</span> <span class="text-red-500">*</span>
+          </label>
+          <input type="text" id="edit-name" required
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            placeholder="กรอกชื่อ" />
+        </div>
+
+        <!-- Status extra fields -->
+        <div id="status-fields" class="hidden space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              Key (ภาษาอังกฤษ) <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="edit-key"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              placeholder="เช่น new, in_progress, completed" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              สี Badge
+            </label>
+            <select id="edit-color"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500">
+              <option value="gray">เทา</option>
+              <option value="blue">น้ำเงิน</option>
+              <option value="yellow">เหลือง</option>
+              <option value="green">เขียว</option>
+              <option value="red">แดง</option>
+              <option value="purple">ม่วง</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              ลำดับแสดงผล (sort_order)
+            </label>
+            <input type="number" id="edit-sort" value="0"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              placeholder="เช่น 10, 20, 30" />
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3 pt-4">
+          <button type="submit"
+            class="flex-1 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium">
+            <i class="fas fa-save mr-2"></i>บันทึก
+          </button>
+          <button type="button" onclick="closeModal()"
+            class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg font-medium">
+            <i class="fas fa-times mr-2"></i>ยกเลิก
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentType = 'problem-types';
+
+    // ======================
+    // SweetAlert2 Helpers
+    // ======================
+    function swalToast(icon, title) {
+      return Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon,
+        title,
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+      });
+    }
+    function swalLoading(title = 'กำลังดำเนินการ...') {
+      return Swal.fire({
+        title,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading()
+      });
+    }
+    function swalErrorFromAxios(error, fallback = 'เกิดข้อผิดพลาด') {
+      const msg = error?.response?.data?.message || error?.message || fallback;
+      return Swal.fire({
+        icon: 'error',
+        title: 'ไม่สำเร็จ',
+        text: msg,
+        confirmButtonText: 'ตกลง'
+      });
+    }
+
+    // ======================
+    // Auth
+    // ======================
+    function checkAuth() {
+      const authToken = localStorage.getItem('auth_token');
+      const user = localStorage.getItem('user');
+      if (!authToken || !user) {
+        window.location.href = '/login-test.html';
+        return false;
+      }
+      axios.defaults.headers.common['Authorization'] = `Bearer ${authToken}`;
+      return true;
+    }
+
+    async function logout() {
+      const result = await Swal.fire({
+        icon: 'question',
+        title: 'ออกจากระบบ?',
+        text: 'คุณต้องการออกจากระบบใช่หรือไม่',
+        showCancelButton: true,
+        confirmButtonText: 'ออกจากระบบ',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#ef4444',
+      });
+      if (!result.isConfirmed) return;
+
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('user');
+      window.location.href = '/login-test.html';
+    }
+
+    // ======================
+    // Tabs
+    // ======================
+    function switchTab(type) {
+      currentType = type;
+
+      document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+      document.getElementById(`tab-${type}`).classList.add('active');
+
+      document.querySelectorAll('.section-content').forEach(section => section.classList.add('hidden'));
+      document.getElementById(`section-${type}`).classList.remove('hidden');
+
+      if (type === 'problem-types') loadProblemTypes();
+      else loadStatus();
+    }
+
+    // Helpers
+    function escapeForSingleQuote(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+    function escapeForDoubleQuote(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    }
+
+    // ✅ normalize is_active to "active"/"inactive" (รองรับ API ที่ส่ง 0/1 หรือ "active"/"inactive")
+    function toActiveText(v) {
+      if (v === 'active' || v === 'inactive') return v;
+      const n = Number(v);
+      if (Number.isFinite(n)) return n === 1 ? 'active' : 'inactive';
+      return 'active';
+    }
+// ======================
+// Toggle active / inactive
+// ======================
+async function toggleActive(type, id, nextStatus) {
+  // nextStatus = 'active' | 'inactive'
+  const isDisable = nextStatus === 'inactive';
+  const text = isDisable ? 'ปิดใช้งาน' : 'เปิดใช้งาน';
+
+  const result = await Swal.fire({
+    icon: isDisable ? 'warning' : 'question',
+    title: `${text} รายการนี้?`,
+    html: isDisable
+      ? `
+        ต้องการ <b style="color:#dc2626">ปิดใช้งาน</b> รายการนี้หรือไม่?
+        <br><small style="color:#6b7280">
+        (รายการจะไม่ถูกลบ แต่จะไม่สามารถใช้งานได้)
+        </small>
+      `
+      : `ต้องการ <b style="color:#16a34a">เปิดใช้งาน</b> รายการนี้หรือไม่?`,
+    showCancelButton: true,
+    confirmButtonText: text,
+    cancelButtonText: 'ยกเลิก',
+
+    // 🎨 สีปุ่ม
+    confirmButtonColor: isDisable ? '#dc2626' : '#16a34a', // red / green
+    cancelButtonColor: '#9ca3af', // gray
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
+    swalLoading('กำลังอัปเดตสถานะ...');
+    await axios.put(`${API_URL}/settings/${type}/${id}`, {
+      is_active: nextStatus,
+    });
+    Swal.close();
+
+    swalToast('success', `${text} เรียบร้อยแล้ว`);
+    if (type === 'problem-types') loadProblemTypes();
+    else loadStatus();
+  } catch (error) {
+    Swal.close();
+    console.error('toggleActive error:', error);
+    swalErrorFromAxios(error, 'อัปเดตสถานะไม่สำเร็จ');
+  }
+}
+
+    // ======================
+    // Problem Types
+    // expects API returns: {id,name,is_active,...} is_active can be 0/1 or active/inactive
+    // ======================
+    async function loadProblemTypes() {
+      try {
+        const response = await axios.get(`${API_URL}/settings/problem-types`);
+        let types = response.data.data || [];
+
+        const showInactive = document.getElementById('toggle-show-inactive-problem')?.checked;
+        if (!showInactive) {
+          types = types.filter(x => toActiveText(x.is_active) === 'active');
+        }
+
+        const list = document.getElementById('problem-types-list');
+        if (!types.length) {
+          list.innerHTML = `
+            <div class="p-4 bg-gray-50 rounded-lg text-gray-500 text-sm">
+              ยังไม่มีข้อมูลประเภทปัญหา
+            </div>
+          `;
+          return;
+        }
+
+        list.innerHTML = types.map(t => {
+          const activeText = toActiveText(t.is_active);
+          const isInactive = activeText === 'inactive';
+          const safeName = escapeForSingleQuote(t.name);
+
+          const badge = isInactive
+            ? `<span class="text-xs px-2 py-1 rounded-full bg-gray-200 text-gray-700">inactive</span>`
+            : `<span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">active</span>`;
+
+          const toggleBtn = isInactive
+            ? `<button onclick="toggleActive('problem-types', ${t.id}, 'active')"
+                class="text-green-600 hover:text-green-800 px-3 py-1 rounded text-sm">
+                <i class="fas fa-toggle-on mr-1"></i>เปิดใช้งาน
+              </button>`
+            : `<button onclick="toggleActive('problem-types', ${t.id}, 'inactive')"
+                class="text-gray-600 hover:text-gray-800 px-3 py-1 rounded text-sm">
+                <i class="fas fa-toggle-off mr-1"></i>ปิดใช้งาน
+              </button>`;
+
+          return `
+            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+              <div class="flex items-center space-x-3">
+                <i class="fas fa-exclamation-circle ${isInactive ? 'text-gray-400' : 'text-yellow-500'}"></i>
+                <div class="flex items-center space-x-2">
+                  <span class="font-medium ${isInactive ? 'text-gray-400 line-through' : 'text-gray-800'}">
+                    ${t.name}
+                  </span>
+                  ${badge}
+                </div>
+              </div>
+              <div class="flex items-center space-x-2">
+                ${toggleBtn}
+                <button onclick="editItem('problem-types', ${t.id}, '${safeName}')"
+                  class="text-blue-600 hover:text-blue-800 px-3 py-1 rounded">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button onclick="deleteItem('problem-types', ${t.id}, '${safeName}')"
+                  class="text-red-600 hover:text-red-800 px-3 py-1 rounded">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      } catch (error) {
+        console.error('Error loading problem types:', error);
+        swalToast('error', 'โหลดประเภทปัญหาไม่สำเร็จ');
+      }
+    }
+
+    // ======================
+    // Status
+    // expects API returns: {id,text,key,color,sort_order,is_active} is_active can be 0/1 or active/inactive
+    // ======================
+    async function loadStatus() {
+      try {
+        const response = await axios.get(`${API_URL}/settings/status`);
+        let statuses = response.data.data || [];
+
+        const showInactive = document.getElementById('toggle-show-inactive-status')?.checked;
+        if (!showInactive) {
+          statuses = statuses.filter(x => toActiveText(x.is_active) === 'active');
+        }
+
+        // sort by sort_order then id
+        statuses.sort((a, b) => (Number(a.sort_order || 0) - Number(b.sort_order || 0)) || (Number(a.id) - Number(b.id)));
+
+        const list = document.getElementById('status-list');
+        if (!statuses.length) {
+          list.innerHTML = `
+            <div class="p-4 bg-gray-50 rounded-lg text-gray-500 text-sm">
+              ยังไม่มีข้อมูลสถานะ
+            </div>
+          `;
+          return;
+        }
+
+        list.innerHTML = statuses.map(s => {
+          const activeText = toActiveText(s.is_active);
+          const isInactive = activeText === 'inactive';
+
+          const safeText = escapeForDoubleQuote(s.text);
+          const safeKey = escapeForDoubleQuote(s.key);
+          const safeColor = escapeForDoubleQuote(s.color || 'gray');
+          const safeSort = Number(s.sort_order || 0);
+
+          const badge = isInactive
+            ? `<span class="text-xs px-2 py-1 rounded-full bg-gray-200 text-gray-700">inactive</span>`
+            : `<span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">active</span>`;
+
+          const toggleBtn = isInactive
+            ? `<button onclick="toggleActive('status', ${s.id}, 'active')"
+                class="text-green-600 hover:text-green-800 px-3 py-1 rounded text-sm">
+                <i class="fas fa-toggle-on mr-1"></i>เปิดใช้งาน
+              </button>`
+            : `<button onclick="toggleActive('status', ${s.id}, 'inactive')"
+                class="text-gray-600 hover:text-gray-800 px-3 py-1 rounded text-sm">
+                <i class="fas fa-toggle-off mr-1"></i>ปิดใช้งาน
+              </button>`;
+
+          return `
+            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+              <div class="flex items-center space-x-3">
+                <span class="text-xs px-2 py-1 rounded bg-white border text-gray-600">
+                  ลำดับ: <b>${safeSort}</b>
+                </span>
+
+                <span class="px-3 py-1 rounded-full text-sm font-medium bg-${s.color}-100 text-${s.color}-800 ${isInactive ? 'opacity-50' : ''}">
+                  ${s.text}
+                </span>
+
+                <span class="text-sm text-gray-500">(${s.key})</span>
+                ${badge}
+              </div>
+
+              <div class="flex items-center space-x-2">
+                ${toggleBtn}
+
+                <button onclick='editItem("status", ${s.id}, "${safeText}", "${safeKey}", "${safeColor}", ${safeSort})'
+                  class="text-blue-600 hover:text-blue-800 px-3 py-1 rounded">
+                  <i class="fas fa-edit"></i>
+                </button>
+
+                <button onclick="deleteItem('status', ${s.id}, '${escapeForSingleQuote(s.text)}')"
+                  class="text-red-600 hover:text-red-800 px-3 py-1 rounded">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      } catch (error) {
+        console.error('Error loading status:', error);
+        swalToast('error', 'โหลดสถานะไม่สำเร็จ');
+      }
+    }
+
+    // ======================
+    // Modal
+    // ======================
+    function openAddModal(type) {
+      document.getElementById('edit-id').value = '';
+      document.getElementById('edit-type').value = type;
+      document.getElementById('edit-name').value = '';
+      document.getElementById('edit-key').value = '';
+      document.getElementById('edit-color').value = 'gray';
+      if (document.getElementById('edit-sort')) document.getElementById('edit-sort').value = 0;
+
+      if (type === 'problem-types') {
+        document.getElementById('modal-title').textContent = 'เพิ่มประเภทปัญหา';
+        document.getElementById('label-name').textContent = 'ชื่อประเภทปัญหา';
+        document.getElementById('status-fields').classList.add('hidden');
+      } else {
+        document.getElementById('modal-title').textContent = 'เพิ่มสถานะ';
+        document.getElementById('label-name').textContent = 'ชื่อสถานะ (ภาษาไทย)';
+        document.getElementById('status-fields').classList.remove('hidden');
+      }
+
+      document.getElementById('edit-modal').classList.remove('hidden');
+    }
+
+    function editItem(type, id, name, key = '', color = 'gray', sort_order = 0) {
+      document.getElementById('edit-id').value = id;
+      document.getElementById('edit-type').value = type;
+      document.getElementById('edit-name').value = name;
+      document.getElementById('edit-key').value = key;
+      document.getElementById('edit-color').value = color;
+      if (document.getElementById('edit-sort')) document.getElementById('edit-sort').value = Number(sort_order || 0);
+
+      if (type === 'problem-types') {
+        document.getElementById('modal-title').textContent = 'แก้ไขประเภทปัญหา';
+        document.getElementById('label-name').textContent = 'ชื่อประเภทปัญหา';
+        document.getElementById('status-fields').classList.add('hidden');
+      } else {
+        document.getElementById('modal-title').textContent = 'แก้ไขสถานะ';
+        document.getElementById('label-name').textContent = 'ชื่อสถานะ (ภาษาไทย)';
+        document.getElementById('status-fields').classList.remove('hidden');
+      }
+
+      document.getElementById('edit-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+
+   async function deleteItem(type, id, name) {
+  const result = await Swal.fire({
+    icon: 'warning',
+    title: 'ปิดใช้งานรายการ',
+    html: `ต้องการ <b>ปิดใช้งาน</b> <b>"${name}"</b> หรือไม่?`,
+    showCancelButton: true,
+    confirmButtonText: 'ปิดใช้งาน',
+    cancelButtonText: 'ยกเลิก', 
+    confirmButtonColor: '#dc2626', // red-600 (Tailwind)
+    cancelButtonColor: '#9ca3af',  // gray-400
+  });
+
+  if (!result.isConfirmed) return;
+
+  try {
+    swalLoading('กำลังปิดใช้งาน...');
+    await axios.delete(`${API_URL}/settings/${type}/${id}`);
+    Swal.close();
+
+    swalToast('success', 'ปิดใช้งานเรียบร้อยแล้ว');
+    if (type === 'problem-types') loadProblemTypes();
+    else loadStatus();
+  } catch (error) {
+    Swal.close();
+    console.error('Error deleting item:', error);
+    swalErrorFromAxios(error, 'เกิดข้อผิดพลาดในการปิดใช้งาน');
+  }
+}
+
+
+    // ======================
+    // Submit
+    // ======================
+    document.getElementById('edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById('edit-id').value;
+      const type = document.getElementById('edit-type').value;
+
+      const name = document.getElementById('edit-name').value.trim();
+      const key = document.getElementById('edit-key').value.trim();
+      const color = document.getElementById('edit-color').value;
+      const sort_order = Number(document.getElementById('edit-sort')?.value || 0);
+
+      if (!name) {
+        swalToast('warning', 'กรุณากรอกชื่อ');
+        return;
+      }
+
+      let data;
+      if (type === 'status') {
+        if (!key) {
+          swalToast('warning', 'กรุณากรอก Key (ภาษาอังกฤษ)');
+          return;
+        }
+        // ✅ ส่ง is_active เป็น "active" ตามที่คุณต้องการ
+        data = { text: name, key, color, sort_order, is_active: 'active' };
+      } else {
+        data = { name, is_active: 'active' };
+      }
+
+      try {
+        swalLoading(id ? 'กำลังอัปเดตข้อมูล...' : 'กำลังเพิ่มข้อมูล...');
+
+        if (id) {
+          await axios.put(`${API_URL}/settings/${type}/${id}`, data);
+          Swal.close();
+          swalToast('success', 'อัปเดตข้อมูลเรียบร้อยแล้ว');
+        } else {
+          await axios.post(`${API_URL}/settings/${type}`, data);
+          Swal.close();
+          swalToast('success', 'เพิ่มข้อมูลเรียบร้อยแล้ว');
+        }
+
+        closeModal();
+        if (type === 'problem-types') loadProblemTypes();
+        else loadStatus();
+      } catch (error) {
+        Swal.close();
+        console.error('Error saving item:', error);
+        console.error('Error response:', error.response?.data);
+        swalErrorFromAxios(error, 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+      }
+    });
+
+    // ======================
+    // Init
+    // ======================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!checkAuth()) return;
+
+      const chkProblem = document.getElementById('toggle-show-inactive-problem');
+      if (chkProblem) chkProblem.addEventListener('change', loadProblemTypes);
+
+      const chkStatus = document.getElementById('toggle-show-inactive-status');
+      if (chkStatus) chkStatus.addEventListener('change', loadStatus);
+
+      loadProblemTypes();
+    });
+  </script>
+</body>
+</html>

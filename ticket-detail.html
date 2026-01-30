@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <script src="/js/url-helpers.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticket Detail - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- <script src="/js/permission-check.js"></script> -->
+    <script src="/js/role-auth.js"></script>
+  <!-- <script src="/js/permission-loader.js"></script> -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Role-based permissions (REQUIRED for nav) -->
+  <!-- <script src="/js/role-permissions.js"></script> -->
+  
+  <!-- Responsive nav -->
+  <script src="/js/responsive-nav.js"></script>
+  <script src="/js/auth-handler.js"></script>
+
+  <style>
+    *{ font-family:'Sarabun',sans-serif; }
+    :root{
+      --brand-teal:#14B8A6;
+      --brand-teal-dark:#0D9488;
+      --brand-teal-light:#5EEAD4;
+    }
+    @media print{
+      nav,#nav-placeholder,#nav-container,
+      button,.no-print,
+      #status-section,#spare-parts-section,
+      #assign-section,#edit-customer-btn,#edit-product-btn{ display:none !important; }
+      body{ background:#fff !important; padding:20px !important; }
+      .container{ max-width:100% !important; padding:0 !important; }
+      .bg-white{ box-shadow:none !important; border:1px solid #ddd !important; page-break-inside:avoid; }
+      .text-gray-600,.text-gray-700{ color:#000 !important; }
+      *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100">
+  <div id="nav-placeholder"></div>
+
+  <div class="container mx-auto p-6 mt-8">
+    <div id="loading" class="flex justify-center items-center py-20">
+      <div class="text-center">
+        <i class="fas fa-spinner fa-spin text-5xl text-blue-500 mb-4"></i>
+        <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+
+    <div id="error" class="hidden bg-red-50 border-l-4 border-red-500 p-6 rounded-lg">
+      <div class="flex items-center mb-3">
+        <i class="fas fa-exclamation-circle text-red-500 text-2xl mr-3"></i>
+        <h2 class="text-xl font-bold text-red-700">เกิดข้อผิดพลาด</h2>
+      </div>
+      <p id="error-message" class="text-gray-700"></p>
+    </div>
+
+    <div id="ticket-content" class="hidden">
+      <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">
+              <span id="ticket-number"></span>
+            </h2>
+            <p class="text-gray-600">
+              <i class="fas fa-calendar mr-2"></i>
+              สร้างเมื่อ: <span id="created-date"></span>
+            </p>
+            <p class="text-gray-600 mt-1">
+              <i class="fas fa-user-cog mr-2"></i>
+              ช่างผู้รับผิดชอบ: <span id="assigned-tech" class="font-semibold">-</span>
+            </p>
+          </div>
+          <div id="status-badge"></div>
+        </div>
+
+        <div id="survey-link-section" class="hidden mt-4 pt-4 border-t">
+          <div class="bg-blue-50 p-4 rounded-lg">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i class="fas fa-clipboard-check text-2xl text-blue-600"></i>
+                <div>
+                  <p class="font-semibold text-gray-800">แบบสอบถามความพึงพอใจ</p>
+                  <p class="text-sm text-gray-600">แชร์ลิงก์นี้ให้ลูกค้ากรอกแบบสอบถาม</p>
+                </div>
+              </div>
+              <button onclick="copySurveyLink()"
+                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+                <i class="fas fa-copy"></i>คัดลอกลิงก์
+              </button>
+            </div>
+            <div class="mt-3">
+              <input type="text" id="survey-link-input" readonly
+                class="w-full px-3 py-2 bg-white border border-gray-300 rounded text-sm text-gray-700" value="">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+              <h3 class="text-xl font-bold text-gray-800">
+                <i class="fas fa-user text-blue-500 mr-2"></i>ข้อมูลลูกค้า
+              </h3>
+              <button onclick="toggleEditCustomer()" id="customer-edit-button"
+                class="text-blue-600 hover:text-blue-800 text-sm font-semibold">
+                <i class="fas fa-edit mr-1"></i><span id="edit-customer-btn">แก้ไข</span>
+              </button>
+            </div>
+
+            <div id="customer-view" class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ชื่อ-นามสกุล</p>
+                <p class="font-semibold" id="customer-name"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">เบอร์โทรศัพท์</p>
+                <p class="font-semibold" id="customer-phone"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">อีเมล</p>
+                <p class="font-semibold" id="customer-email"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">บริษัท</p>
+                <p class="font-semibold" id="customer-company"></p>
+              </div>
+              <div class="col-span-2">
+                <p class="text-sm text-gray-600 mb-1">ที่อยู่</p>
+                <p class="font-semibold" id="customer-address"></p>
+              </div>
+            </div>
+
+            <form id="customer-edit" class="hidden" onsubmit="saveCustomerInfo(event)">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">ชื่อ-นามสกุล</label>
+                  <input type="text" id="edit-customer-name" class="w-full px-3 py-2 border rounded-lg" required>
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">เบอร์โทรศัพท์</label>
+                  <input type="tel" id="edit-customer-phone" class="w-full px-3 py-2 border rounded-lg" required>
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">อีเมล</label>
+                  <input type="email" id="edit-customer-email" class="w-full px-3 py-2 border rounded-lg" required>
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">บริษัท</label>
+                  <input type="text" id="edit-customer-company" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div class="col-span-2">
+                  <label class="text-sm text-gray-600 mb-1 block">ที่อยู่</label>
+                  <textarea id="edit-customer-address" rows="2" class="w-full px-3 py-2 border rounded-lg"></textarea>
+                </div>
+              </div>
+              <div class="flex gap-2 mt-4">
+                <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg">
+                  <i class="fas fa-save mr-2"></i>บันทึก
+                </button>
+                <button type="button" onclick="toggleEditCustomer()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg">
+                  <i class="fas fa-times mr-2"></i>ยกเลิก
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-exclamation-circle text-red-500 mr-2"></i>รายละเอียดปัญหา
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ประเภทปัญหา</p>
+                <p class="font-semibold text-red-600" id="problem-type"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ความเร่งด่วน</p>
+                <span id="urgency-badge"></span>
+              </div>
+              <div class="col-span-2">
+                <p class="text-sm text-gray-600 mb-1">รายละเอียดปัญหา</p>
+                <p class="font-semibold" id="problem-description"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+              <h3 class="text-xl font-bold text-gray-800">
+                <i class="fas fa-box text-blue-500 mr-2"></i>ข้อมูลสินค้า
+              </h3>
+              <button onclick="toggleEditProduct()" id="product-edit-button"
+                class="text-blue-600 hover:text-blue-800 text-sm font-semibold">
+                <i class="fas fa-edit mr-1"></i><span id="edit-product-btn">แก้ไข</span>
+              </button>
+            </div>
+
+            <div id="product-view" class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ยี่ห้อ</p>
+                <p class="font-semibold" id="product-brand"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ชื่อสินค้า</p>
+                <p class="font-semibold" id="product-name"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">รุ่น / FG</p>
+                <p class="font-semibold" id="product-model-fg"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">Serial No./Lot No.</p>
+                <p class="font-semibold" id="product-serial"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ประเภทงาน</p>
+                <p class="font-semibold" id="ticket-type"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">วันที่ซื้อ</p>
+                <p class="font-semibold" id="purchase-date"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">เลขที่ SOD</p>
+                <p class="font-semibold" id="sod-number"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">ชื่อร้านค้าที่ซื้อ</p>
+                <p class="font-semibold" id="store-name"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">เลขที่ใบเสร็จ/ใบกำกับภาษี</p>
+                <p class="font-semibold" id="receipt-number"></p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600 mb-1">สถานะการรับประกัน</p>
+                <p class="font-semibold" id="warranty-status"></p>
+              </div>
+            </div>
+
+            <div id="receipt-images-container" class="hidden mt-4">
+              <h4 class="text-sm font-semibold text-gray-700 mb-2">
+                <i class="fas fa-receipt text-green-500 mr-2"></i>รูปใบเสร็จ/ใบกำกับภาษี
+              </h4>
+              <div id="receipt-images-list" class="grid grid-cols-3 gap-4"></div>
+            </div>
+
+            <form id="product-edit" class="hidden" onsubmit="saveProductInfo(event)">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">ยี่ห้อ/ชื่อสินค้า</label>
+                  <input type="text" id="edit-product-brand" class="w-full px-3 py-2 border rounded-lg" required>
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">รุ่น / FG</label>
+                  <input type="text" id="edit-product-model-fg" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">Serial No./Lot No.</label>
+                  <input type="text" id="edit-product-serial" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">วันที่ซื้อ</label>
+                  <input type="date" id="edit-purchase-date" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">เลขที่ SOD</label>
+                  <input type="text" id="edit-sod-number" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">ชื่อร้านค้าที่ซื้อ</label>
+                  <input type="text" id="edit-store-name" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">เลขที่ใบเสร็จ/ใบกำกับภาษี</label>
+                  <input type="text" id="edit-receipt-number" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="text-sm text-gray-600 mb-1 block">สถานะการรับประกัน</label>
+                  <select id="edit-warranty-status" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="in_warranty">อยู่ในประกัน</option>
+                    <option value="out_of_warranty">ไม่อยู่ในประกัน</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex gap-2 mt-4">
+                <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg">
+                  <i class="fas fa-save mr-2"></i>บันทึก
+                </button>
+                <button type="button" onclick="toggleEditProduct()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg">
+                  <i class="fas fa-times mr-2"></i>ยกเลิก
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-tasks text-indigo-500 mr-2"></i>การดำเนินการที่ต้องการ
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p class="text-sm text-gray-600">ประเภทบริการ</p>
+                <p id="service-type" class="font-semibold text-gray-800">-</p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600">ความเร่งด่วน</p>
+                <div id="urgency-level-badge" class="inline-block">-</div>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600">วันที่ต้องการให้เข้าซ่อม</p>
+                <p id="preferred-date" class="font-semibold text-gray-800">-</p>
+              </div>
+              <div>
+                <p class="text-sm text-gray-600">เวลาที่ต้องการ</p>
+                <p id="preferred-time" class="font-semibold text-gray-800">-</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-paperclip text-purple-500 mr-2"></i>รูปและวิดีโออาการเสีย
+            </h3>
+            <div id="attachments-container">
+              <p class="text-center text-gray-500 py-4">กำลังโหลด...</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6" id="spare-parts-section">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+              <h3 class="text-xl font-bold text-gray-800">
+                <i class="fas fa-cogs text-orange-500 mr-2"></i>อะไหล่ที่ใช้ในการซ่อม
+              </h3>
+              <div class="flex gap-2">
+                <button onclick="openAddSparePartModal()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition text-sm">
+                  <i class="fas fa-plus mr-2"></i>เพิ่มอะไหล่
+                </button>
+                <button onclick="createRequisition()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition text-sm">
+                  <i class="fas fa-clipboard-list mr-2"></i>สร้างใบเบิก
+                </button>
+              </div>
+            </div>
+            <div id="spare-parts-list" class="space-y-3">
+              <div class="text-center text-gray-500 py-8">
+                <i class="fas fa-box-open text-5xl mb-3 opacity-50"></i>
+                <p>ยังไม่มีรายการอะไหล่</p>
+                <p class="text-sm mt-1">คลิก "เพิ่มอะไหล่" เพื่อเพิ่มรายการ</p>
+              </div>
+            </div>
+            <div id="spare-parts-summary" class="hidden mt-4 pt-4 border-t">
+              <div class="flex justify-between items-center text-sm">
+                <span class="text-gray-600">รวมรายการอะไหล่:</span>
+                <span id="total-parts" class="font-bold text-gray-800">0 รายการ</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-history text-blue-500 mr-2"></i>ประวัติการดำเนินการ
+            </h3>
+            <div id="timeline" class="space-y-4"></div>
+          </div>
+
+          <div id="compleat-section" class="bg-white rounded-lg shadow-md p-6 hidden">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-camera text-green-600 mr-2"></i>รูปงานซ่อมเสร็จ (Compleat)
+            </h3>
+            <div id="compleat-gallery-card">
+              <p class="text-center text-gray-500 py-4">กำลังโหลด...</p>
+            </div>
+          </div>
+
+          <div id="final-section" class="bg-white rounded-lg shadow-md p-6 hidden">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-truck text-blue-600 mr-2"></i>รูปปิดงาน/ส่งมอบ (Final)
+            </h3>
+            <div id="final-gallery-card">
+              <p class="text-center text-gray-500 py-4">กำลังโหลด...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-1 space-y-6">
+          <!-- State Machine Workflow Actions -->
+          <!-- ✅ แก้ไข 3: การดำเนินการ (State Machine) - ซ่อนถ้าไม่มีข้อมูล -->
+          <div id="state-machine-section" class="bg-white rounded-lg shadow-md p-6 hidden">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-cogs text-blue-500 mr-2"></i>การดำเนินการ (State Machine)
+            </h3>
+            <div id="action-buttons-container" class="space-y-2">
+              <p class="text-gray-500 text-sm">กำลังโหลด...</p>
+            </div>
+          </div>
+
+          <!-- ✅ แก้ไข 4: Transition History Timeline - แสดงจาก logs -->
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-history text-purple-500 mr-2"></i>ประวัติการเปลี่ยนสถานะ
+            </h3>
+            <div id="transition-history-container">
+              <p class="text-gray-500 text-sm">กำลังโหลด...</p>
+            </div>
+          </div>
+          
+          <div class="bg-white rounded-lg shadow-md p-6" id="status-section">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-tasks text-blue-500 mr-2"></i>จัดการสถานะ
+            </h3>
+
+            <form id="status-form">
+              <div class="mb-4">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">เปลี่ยนสถานะ</label>
+                <select id="status-select" name="status" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="">กำลังโหลด...</option>
+                </select>
+              </div>
+
+              <div class="mb-4">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">หมายเหตุ (ถ้ามี)</label>
+                <textarea id="status-note" name="note" rows="3"
+                  class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="เช่น: ตรวจสอบแล้วพบว่า..."></textarea>
+              </div>
+
+              <div id="image-upload-section" class="mb-4 hidden">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                  <i class="fas fa-camera mr-2"></i>แนบรูปภาพ (อย่างน้อย 2 รูป) <span class="text-red-500">*</span>
+                </label>
+                <p class="text-xs text-gray-500 mb-3">กรุณาถ่ายรูปผลงานที่เกี่ยวข้อง เพื่อเป็นหลักฐานและประกันคุณภาพ</p>
+
+                <div id="image-preview-container" class="grid grid-cols-2 gap-3 mb-3"></div>
+
+                <label for="image-upload-input" class="cursor-pointer inline-flex items-center px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
+                  <i class="fas fa-plus-circle mr-2"></i>เพิ่มรูปภาพ (<span id="image-count">0</span>/4)
+                </label>
+                <input type="file" id="image-upload-input" accept="image/*" multiple class="hidden">
+
+                <p id="image-upload-error" class="text-red-500 text-sm mt-2 hidden">
+                  <i class="fas fa-exclamation-circle mr-1"></i>กรุณาแนบรูปภาพอย่างน้อย 2 รูป
+                </p>
+              </div>
+
+              <!-- Task Management Inline Section (shows when selecting "มอบหมายงาน task" status) -->
+              <div id="task-management-inline-section" class="mb-4 hidden">
+                <div class="bg-purple-50 border-2 border-purple-200 rounded-lg p-4">
+                  <h4 class="text-sm font-semibold text-purple-800 mb-3 flex items-center">
+                    <i class="fas fa-clipboard-list mr-2"></i>จัดการ Task
+                  </h4>
+                  
+                  <div class="space-y-3">
+                    <!-- Create Task Button -->
+                    <a href="https://fasicaretms.com/tasks" target="_blank"
+                      class="w-full inline-flex items-center justify-center bg-green-500 hover:bg-green-600 text-white px-4 py-2.5 rounded-lg font-semibold transition text-sm">
+                      <i class="fas fa-plus-circle mr-2"></i>สร้าง task
+                    </a>
+
+                    <!-- Task Number Input -->
+                    <div>
+                      <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        <i class="fas fa-hashtag mr-1"></i>เลข task
+                      </label>
+                      <input type="text" id="task-number-inline-input"
+                        class="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                        placeholder="ระบุเลข task (เช่น: TASK-001)">
+                      <p class="text-xs text-gray-500 mt-1">
+                        <i class="fas fa-info-circle mr-1"></i>ระบุเลข task หลังจากสร้างเสร็จแล้ว
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" id="status-submit-button"
+                class="w-full bg-blue-500 hover:bg-blue-600 text-white px-4 py-3 rounded-lg font-semibold transition">
+                <i class="fas fa-save mr-2"></i>บันทึกการเปลี่ยนสถานะ
+              </button>
+
+              <div id="status-permission-hint" class="hidden mt-3 text-xs text-gray-600 bg-gray-50 border rounded-lg p-3">
+                <i class="fas fa-lock mr-1"></i>คุณสามารถ “ดู” สถานะได้ แต่ไม่มีสิทธิ์เปลี่ยนสถานะ
+              </div>
+            </form>
+          </div>
+
+          <!-- Task Management Section (for "มอบหมายงาน task" status) -->
+          <div class="bg-white rounded-lg shadow-md p-6 hidden" id="task-management-section">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-clipboard-list text-purple-500 mr-2"></i>จัดการ Task
+            </h3>
+
+            <div class="space-y-4">
+              <!-- Create Task Button -->
+              <div class="mb-4">
+                <a href="https://fasicaretms.com/tasks" target="_blank"
+                  class="w-full inline-flex items-center justify-center bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-semibold transition">
+                  <i class="fas fa-plus-circle mr-2"></i>สร้าง task
+                </a>
+              </div>
+
+              <!-- Task Number Input -->
+              <div class="mb-4">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                  <i class="fas fa-hashtag mr-1"></i>เลข task
+                </label>
+                <div class="flex gap-2">
+                  <input type="text" id="task-number-input"
+                    class="flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500"
+                    placeholder="ระบุเลข task (เช่น: TASK-001)">
+                  <button type="button" onclick="saveTaskNumber()"
+                    class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                    <i class="fas fa-save mr-1"></i>บันทึก
+                  </button>
+                </div>
+              </div>
+
+              <!-- Track Task Button (shown when task number exists) -->
+              <div id="track-task-section" class="hidden">
+                <a id="track-task-link" href="#" target="_blank"
+                  class="w-full inline-flex items-center justify-center bg-orange-500 hover:bg-orange-600 text-white px-4 py-3 rounded-lg font-semibold transition">
+                  <i class="fas fa-search mr-2"></i>ติดตาม task
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6" id="assign-section">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-user-cog text-blue-500 mr-2"></i>มอบหมายช่าง
+            </h3>
+
+            <form id="assign-form">
+              <div class="mb-4">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">ช่างที่รับผิดชอบ</label>
+                <select id="technician-select" name="technician_id" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="">-- เลือกช่าง --</option>
+                </select>
+              </div>
+
+              <div id="reassign-reason-section" class="mb-4 hidden">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                  <i class="fas fa-info-circle text-blue-500 mr-1"></i>เหตุผลในการเปลี่ยนช่าง
+                </label>
+                <select id="reassign-reason" name="reason"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="">-- เลือกเหตุผล --</option>
+                  <option value="ช่างติดภารกิจ">ช่างติดภารกิจ</option>
+                  <option value="เปลี่ยนช่างที่เชี่ยวชาญกว่า">เปลี่ยนช่างที่เชี่ยวชาญกว่า</option>
+                  <option value="ช่างไม่ว่าง">ช่างไม่ว่าง</option>
+                  <option value="ช่างไม่รับงาน">ช่างไม่รับงาน</option>
+                  <option value="ช่างลาป่วย">ช่างลาป่วย</option>
+                  <option value="ช่างไม่มีทักษะที่ต้องการ">ช่างไม่มีทักษะที่ต้องการ</option>
+                  <option value="จัดสรรงานใหม่">จัดสรรงานใหม่</option>
+                  <option value="ช่างขอเปลี่ยนงาน">ช่างขอเปลี่ยนงาน</option>
+                  <option value="ช่างไม่สามารถไปได้">ช่างไม่สามารถไปได้</option>
+                  <option value="ลูกค้าขอเปลี่ยนช่าง">ลูกค้าขอเปลี่ยนช่าง</option>
+                  <option value="ช่างไม่ผ่านการตรวจสุขภาพ">ช่างไม่ผ่านการตรวจสุขภาพ</option>
+                  <option value="ช่างขาดนัดโดยไม่แจ้ง">ช่างขาดนัดโดยไม่แจ้ง</option>
+                  <option value="อะไหล่ขาด ต้องใช้ช่างที่มีประสบการณ์มากกว่า">อะไหล่ขาด ต้องใช้ช่างที่มีประสบการณ์มากกว่า</option>
+                  <option value="อื่นๆ">อื่นๆ (ระบุในหมายเหตุ)</option>
+                </select>
+              </div>
+
+              <!-- หมายเหตุเพิ่มเติม (แสดงเมื่อเลือก "อื่นๆ") -->
+              <div id="reassign-note-section" class="mb-4 hidden">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                  <i class="fas fa-pen text-orange-500 mr-1"></i>หมายเหตุเพิ่มเติม <span class="text-red-500">*</span>
+                </label>
+                <textarea id="reassign-note" name="note" rows="3"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="กรุณาระบุเหตุผลเพิ่มเติม..."></textarea>
+              </div>
+
+              <button type="submit"
+                class="w-full bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-semibold transition">
+                <i class="fas fa-user-check mr-2"></i>มอบหมายงาน
+              </button>
+            </form>
+
+            <div id="current-technician" class="mt-4 p-3 bg-blue-50 rounded-lg hidden">
+              <p class="text-sm text-gray-600 mb-1">ช่างปัจจุบัน:</p>
+              <p class="font-semibold text-blue-800" id="assigned-tech-name"></p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow-md p-6" id="quick-actions-card">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+              <i class="fas fa-bolt text-yellow-500 mr-2"></i>การกระทำด่วน
+            </h3>
+            <div class="space-y-3">
+              <button onclick="openServiceAgreement()"
+                class="w-full bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition">
+                <i class="fas fa-file-contract mr-2"></i>เงื่อนไขการรับสินค้า
+              </button>
+
+              <button onclick="sendEmailNotification()"
+                class="w-full bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition">
+                <i class="fas fa-envelope mr-2"></i>ส่งอีเมลแจ้งสถานะ
+              </button>
+
+              <button onclick="printTicket()"
+                class="w-full bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition">
+                <i class="fas fa-print mr-2"></i>พิมพ์ Ticket
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sparePartModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-lg bg-white">
+      <div class="flex justify-between items-center mb-4 pb-3 border-b">
+        <h3 class="text-2xl font-bold text-gray-800">
+          <i class="fas fa-cogs text-orange-500 mr-2"></i>
+          <span id="sparePartModalTitle">เพิ่มอะไหล่</span>
+        </h3>
+        <button onclick="closeSparePartModal()" class="text-gray-500 hover:text-gray-700">
+          <i class="fas fa-times text-2xl"></i>
+        </button>
+      </div>
+
+      <form id="sparePartForm" class="space-y-4">
+        <input type="hidden" id="spare-part-id" name="part_id">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">
+              รหัสอะไหล่ <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="part-code" name="part_code" required
+              class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500"
+              placeholder="ระบุรหัสอะไหล่">
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">
+              ชื่ออะไหล่ <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="part-name" name="part_name" required
+              class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500"
+              placeholder="ระบุชื่ออะไหล่">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">
+            Serial No./Lot No.
+          </label>
+          <input type="text" id="part-number" name="part_number"
+            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500"
+            placeholder="ระบุ Serial No. หรือ Lot No. (ถ้ามี)">
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">
+            จำนวน <span class="text-red-500">*</span>
+          </label>
+          <input type="number" id="part-quantity" name="quantity" required min="1"
+            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500"
+            placeholder="จำนวนที่ใช้">
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-4">
+          <button type="button" onclick="closeSparePartModal()"
+            class="px-6 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition">
+            ยกเลิก
+          </button>
+          <button type="submit"
+            class="px-6 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition">
+            <i class="fas fa-save mr-2"></i>บันทึก
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="image-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4">
+    <div class="relative max-w-6xl w-full bg-white rounded-lg shadow-2xl">
+      <button onclick="document.getElementById('image-modal').classList.add('hidden')"
+        class="absolute top-4 right-4 text-gray-600 hover:text-gray-900 bg-white rounded-full p-2 shadow-lg z-10">
+        <i class="fas fa-times text-xl"></i>
+      </button>
+      <div id="modal-image-content" class="p-6 max-h-[80vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+
+    let currentTicket = null;
+    let currentUser = null;
+    let uploadedImages = [];
+    let originalTechnicianId = null;
+
+    let STATUS_MAP = {};
+    let STATUS_LIST = [];
+    let STATUS_IMAGE_CACHE = { compleat: null, final: null };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const ticketId = urlParams.get('id');
+    const isReadOnly = urlParams.get('readonly') === 'true';
+
+    function swalToast(icon, title, timer = 2200) {
+      return Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon,
+        title,
+        showConfirmButton: false,
+        timer,
+        timerProgressBar: true
+      });
+    }
+
+    async function swalConfirm({
+      title = 'ยืนยันการทำรายการ?',
+      text = 'โปรดตรวจสอบก่อนดำเนินการ',
+      confirmText = 'ยืนยัน',
+      cancelText = 'ยกเลิก',
+      icon = 'question'
+    } = {}) {
+      const res = await Swal.fire({
+        icon,
+        title,
+        text,
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: cancelText,
+        reverseButtons: true,
+        focusCancel: true
+      });
+      return res.isConfirmed;
+    }
+
+    function swalLoading(title = 'กำลังดำเนินการ...') {
+      return Swal.fire({
+        title,
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+    }
+
+    function swalError(title = 'เกิดข้อผิดพลาด', text = '') {
+      return Swal.fire({ icon: 'error', title, text });
+    }
+
+    function swalSuccess(title = 'สำเร็จ', text = '', timer = 1400) {
+      return Swal.fire({ icon: 'success', title, text, timer, showConfirmButton: false });
+    }
+
+    function checkAuth() {
+      const token = localStorage.getItem('auth_token');
+      const userStr = localStorage.getItem('user');
+      if (!token || !userStr) {
+        window.location.href = '/login-test.html';
+        return false;
+      }
+      
+      // โหลดข้อมูล user เพื่อใช้ในการตรวจสอบสิทธิ์
+      try {
+        currentUser = JSON.parse(userStr);
+      } catch (e) {
+        console.error('Failed to parse user data:', e);
+        window.location.href = '/login-test.html';
+        return false;
+      }
+      
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return true;
+    }
+
+    function hideAllEditButtons() {
+      const editButtons = document.querySelectorAll('button[onclick*="toggle"], button[onclick*="save"], button[onclick*="update"], button[type="submit"]');
+      editButtons.forEach(btn => { btn.style.display = 'none'; });
+    }
+
+    function showError(message) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('error').classList.remove('hidden');
+      document.getElementById('error-message').textContent = message;
+      swalError('เกิดข้อผิดพลาด', message);
+    }
+
+    const STATUS_LABELS_FALLBACK = {
+      new: 'ใหม่',
+      admin_review: 'Admin ตรวจ',
+      assigned: 'มอบหมายงานแล้ว',
+      assign_task: 'มอบหมายงาน task',
+      in_progress: 'กำลังดำเนินการ',
+
+      waiting_spare_part: 'รออะไหล่',
+      requisition: 'ขอเบิกอะไหล่',
+      part_ready: 'อะไหล่พร้อม',
+
+      repaired: 'ซ่อมเสร็จแล้ว',
+
+      pending_transport: 'รอจัดส่ง',
+      in_transport: 'อยู่ระหว่างขนส่ง',
+      delivering: 'กำลังจัดส่ง',
+
+      completed: 'เสร็จสมบูรณ์',
+
+      cancelled: 'ยกเลิกงาน',
+      on_hold: 'พักงาน',
+
+      survey_sent: 'ส่งแบบสอบถามแล้ว',
+      closed: 'ปิดงาน'
+    };
+
+    const STATUS_TRANSITIONS = {
+      new: ['admin_review'],
+
+      admin_review: ['assigned', 'assign_task', 'new', 'cancelled'],
+
+      assigned: ['in_progress', 'assign_task', 'on_hold'],
+
+      assign_task: ['in_progress', 'on_hold'],
+
+      in_progress: ['waiting_spare_part', 'requisition', 'repaired', 'on_hold'],
+
+      requisition: ['waiting_spare_part', 'part_ready', 'in_progress'],
+      
+      part_ready: ['in_progress'],
+
+      waiting_spare_part: ['in_progress', 'part_ready', 'repaired', 'on_hold'],
+
+      repaired: ['pending_transport', 'completed'],
+
+      pending_transport: ['in_transport', 'delivering'],
+
+      in_transport: ['delivering'],
+
+      delivering: ['completed'],
+
+      completed: ['survey_sent', 'closed'],
+
+      survey_sent: ['closed'],
+
+      on_hold: ['assigned', 'in_progress', 'cancelled'],
+
+      cancelled: [],
+
+      closed: []
+    };
+
+    // ✅ UPDATED: Allow all roles to change any status
+    const ROLE_POLICY = {
+      admin: { canOverride: true },
+      manager: { canOverride: true },
+      support: { canOverride: true },
+      technician: { canOverride: true },
+      transport: { canOverride: true },
+      transport_installer: { canOverride: true },
+      warehouse: { canOverride: true },
+      accounting: { canOverride: true },
+      procurement: { canOverride: true },
+      ncr_owner: { canOverride: true },
+      system: { canOverride: true }
+    };
+
+    function getAllowedNextByRole(role, currentStatus) {
+      const r = String(role || '').trim();
+      const cur = String(currentStatus || '').trim();
+
+      // ✅ UPDATED: All roles can change to any status
+      // Return all possible statuses from STATUS_TRANSITIONS
+      if (ROLE_POLICY[r]?.canOverride) {
+        const allStatuses = new Set();
+        Object.keys(STATUS_TRANSITIONS).forEach(status => {
+          allStatuses.add(status);
+          STATUS_TRANSITIONS[status].forEach(next => allStatuses.add(next));
+        });
+        return Array.from(allStatuses);
+      }
+      
+      // Fallback: if role not in ROLE_POLICY, allow all transitions
+      const allStatuses = new Set();
+      Object.keys(STATUS_TRANSITIONS).forEach(status => {
+        allStatuses.add(status);
+        STATUS_TRANSITIONS[status].forEach(next => allStatuses.add(next));
+      });
+      return Array.from(allStatuses);
+    }
+
+    // ✅ UPDATED: Allow all roles to select any status
+    function applyRoleLockToStatusSelect() {
+      const select = document.getElementById('status-select');
+      const btn = document.getElementById('status-submit-button');
+      const hint = document.getElementById('status-permission-hint');
+      if (!select || !btn) return;
+
+      const role = String(currentUser?.role || '').trim();
+      const currentStatus = String(currentTicket?.status || '').trim();
+
+      const allowedNext = new Set(getAllowedNextByRole(role, currentStatus));
+      const canOverride = true; // ✅ UPDATED: Everyone can override now
+
+      // ✅ UPDATED: Include all statuses
+      const keys = new Set([
+        ...(Array.isArray(STATUS_LIST) ? STATUS_LIST.map(s => String(s.key || '').trim()).filter(Boolean) : []),
+        ...Object.keys(STATUS_LABELS_FALLBACK),
+        currentStatus,
+        ...Array.from(allowedNext),
+        'cancelled', // Include cancelled for all roles
+        'closed'     // Include closed for all roles
+      ]);
+
+      const list = Array.from(keys)
+        .filter(Boolean)
+        .map(k => ({ key: k, text: getStatusText(k) }));
+
+      const prev = select.value;
+      select.innerHTML = '';
+
+      list.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.key;
+
+        const isCurrent = s.key === currentStatus;
+        // ✅ UPDATED: All options are selectable
+        const canSelect = true;
+
+        opt.disabled = !canSelect;
+        opt.textContent = s.text || s.key;
+
+        if (isCurrent) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      if (prev && Array.from(select.options).some(o => o.value === prev && !o.disabled)) {
+        select.value = prev;
+      } else {
+        select.value = currentStatus || '';
+      }
+
+      // ✅ UPDATED: Everyone can change status
+      const canChangeAnything = true;
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      if (hint) hint.classList.add('hidden');
+    }
+
+    const EDIT_ROLES = new Set(['admin', 'manager']);
+    function canEditCustomerProduct() {
+      const role = String(currentUser?.role || '').trim();
+      return EDIT_ROLES.has(role);
+    }
+
+    function applyRoleUiLock() {
+      if (isReadOnly) return;
+
+      const allowEdit = canEditCustomerProduct();
+
+      const customerBtn = document.getElementById('customer-edit-button');
+      const productBtn  = document.getElementById('product-edit-button');
+
+      if (allowEdit) {
+        if (customerBtn) customerBtn.style.display = '';
+        if (productBtn)  productBtn.style.display  = '';
+        return;
+      }
+
+      if (customerBtn) customerBtn.style.display = 'none';
+      if (productBtn)  productBtn.style.display  = 'none';
+
+      document.getElementById('customer-edit')?.querySelectorAll('input,textarea,button').forEach(x => x.disabled = true);
+      document.getElementById('product-edit')?.querySelectorAll('input,select,button').forEach(x => x.disabled = true);
+
+      const customerEditForm = document.getElementById('customer-edit');
+      const productEditForm  = document.getElementById('product-edit');
+      if (customerEditForm && !customerEditForm.classList.contains('hidden')) toggleEditCustomer(true);
+      if (productEditForm && !productEditForm.classList.contains('hidden')) toggleEditProduct(true);
+    }
+
+    async function fetchStatusesOnly() {
+      return axios.get(`/api/settings/status`);
+    }
+
+    async function loadStatusList() {
+      const select = document.getElementById('status-select');
+      if (!select) return;
+      select.innerHTML = '<option value="">กำลังโหลด...</option>';
+
+      try {
+        const response = await fetchStatusesOnly();
+        const raw =
+          response.data?.data ??
+          response.data?.statuses ??
+          response.data?.rows ??
+          response.data;
+
+        const list = Array.isArray(raw) ? raw : [];
+
+        STATUS_LIST = list
+          .map(x => ({
+            key: String(x.key || x.status_key || x.code || x.value || '').trim(),
+            text: String(x.text || x.status_text || x.name || x.label || '').trim()
+          }))
+          .filter(x => x.key);
+
+        STATUS_MAP = {};
+        STATUS_LIST.forEach(s => (STATUS_MAP[s.key] = s.text || s.key));
+
+        applyRoleLockToStatusSelect();
+      } catch (e) {
+        console.error('loadStatusList error:', e);
+
+        if (e.response?.status === 403) {
+          STATUS_LIST = [];
+          STATUS_MAP = { ...STATUS_LABELS_FALLBACK };
+          applyRoleLockToStatusSelect();
+          swalToast('warning', 'สถานะ master ถูกจำกัดสิทธิ์ (ใช้ fallback แทน)');
+          return;
+        }
+
+        select.innerHTML = '<option value="">(โหลดสถานะไม่สำเร็จ)</option>';
+        swalError('โหลดสถานะไม่สำเร็จ', e.response?.data?.message || e.message);
+      }
+    }
+
+    function getStatusText(status) {
+      const k = String(status || '').trim();
+      return STATUS_MAP[k] || STATUS_LABELS_FALLBACK[k] || k || '-';
+    }
+
+    function resolveFileSrc(a) {
+      // Use url-helpers.js if available
+      if (typeof resolveFileUrl === 'function') {
+        return resolveFileUrl(a);
+      }
+      
+      // Fallback to old logic
+      const fd = String(a?.file_data || '');
+      if (fd) {
+        if (fd.startsWith('http://') || fd.startsWith('https://')) return fd;
+        if (fd.startsWith('/')) return fd;
+        return '/' + fd.replace(/^\/+/, '');
+      }
+      const fp = String(a?.file_path || '').replaceAll('\\', '/').replace(/^\/+/, '');
+      return fp ? `/${fp}` : '';
+    }
+
+    function isImageByExt(row) {
+      // Use url-helpers.js if available
+      if (typeof isImageFile === 'function') {
+        return isImageFile(row);
+      }
+      
+      // Fallback
+      const s = `${row?.file_name || ''} ${row?.file_path || ''}`.toLowerCase();
+      return /\.(png|jpe?g|webp|gif|bmp)$/i.test(s);
+    }
+
+    async function fetchStatusImages(tid, type) {
+      if (!tid) return [];
+      if (!type) return [];
+      if (STATUS_IMAGE_CACHE[type]) return STATUS_IMAGE_CACHE[type];
+
+      const resp = await axios.get(`${API_URL}/tickets/${tid}/status-history/latest/images`, {
+        params: { type }
+      });
+
+      const rows = resp.data?.data || [];
+      const filtered = rows.filter(r => {
+        const ft = String(r?.file_type || '').toLowerCase();
+        if (ft.startsWith('image/')) return true;
+        return isImageByExt(r);
+      });
+
+      STATUS_IMAGE_CACHE[type] = filtered;
+      return filtered;
+    }
+
+    function renderStatusThumbs(images, { max = 4, title = '', onViewAll = '' } = {}) {
+      if (!images || images.length === 0) {
+        return `
+          <div class="mt-2 text-sm text-gray-500 bg-gray-50 border border-dashed rounded-lg p-3">
+            <i class="fas fa-images mr-1"></i>ไม่มีรูป
+          </div>
+        `;
+      }
+
+      const show = images.slice(0, max);
+      const remain = images.length - show.length;
+
+      return `
+        <div class="mt-3">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-sm font-semibold text-gray-700">
+              <i class="fas fa-camera mr-1 text-green-600"></i>${title || 'รูป'} (${images.length} รูป)
+            </p>
+            <button type="button"
+              onclick="${onViewAll}"
+              class="px-3 py-1.5 text-xs bg-green-50 text-green-700 rounded-lg border border-green-200 hover:bg-green-100">
+              <i class="fas fa-images mr-1"></i>ดูรูปทั้งหมด
+            </button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2">
+            ${show.map(img => {
+              const src = resolveFileSrc(img);
+              const name = String(img.file_name || 'image');
+              const safeName = name.replace(/'/g, "\\'");
+              return `
+                <div class="relative group cursor-pointer"
+                  onclick="openImageModal('${src}', '${safeName}')">
+                  <img src="${src}" alt="${name}"
+                    class="w-full h-20 object-cover rounded-lg border border-gray-200 hover:border-green-500 transition">
+                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition rounded-lg flex items-center justify-center">
+                    <i class="fas fa-search-plus text-white opacity-0 group-hover:opacity-100 transition"></i>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${remain > 0 ? `
+              <div class="w-full h-20 rounded-lg border border-dashed border-gray-300 flex items-center justify-center text-xs text-gray-600 bg-gray-50 cursor-pointer"
+                onclick="${onViewAll}">
+                +${remain} รูป
+              </div>
+            ` : ``}
+          </div>
+        </div>
+      `;
+    }
+
+    async function openStatusGalleryModal(type, titleText) {
+      try {
+        const images = await fetchStatusImages(ticketId, type);
+
+        if (!images || images.length === 0) {
+          return swalToast('info', 'ไม่พบรูปในหมวดนี้');
+        }
+
+        const modal = document.getElementById('image-modal');
+        const modalContent = document.getElementById('modal-image-content');
+
+        modalContent.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-gray-800">
+              <i class="fas fa-camera mr-2 text-green-600"></i>${titleText}
+            </h3>
+            <span class="text-sm text-gray-500">${images.length} รูป</span>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+            ${images.map(img => {
+              const src = resolveFileSrc(img);
+              const name = String(img.file_name || 'image');
+              const safeName = name.replace(/'/g, "\\'");
+              return `
+                <div class="relative group cursor-pointer" onclick="openImageModal('${src}', '${safeName}')">
+                  <img src="${src}" alt="${name}" class="w-full h-44 object-cover rounded-lg border-2 border-gray-200 hover:border-green-500 transition-all">
+                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-25 transition-all rounded-lg flex items-center justify-center">
+                    <i class="fas fa-search-plus text-white text-2xl opacity-0 group-hover:opacity-100 transition-all"></i>
+                  </div>
+                  <p class="text-xs text-gray-600 mt-1 text-center truncate">${name}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        modal.classList.remove('hidden');
+      } catch (e) {
+        console.error('openStatusGalleryModal error:', e);
+        swalError('โหลดรูปไม่สำเร็จ', e.response?.data?.message || e.message);
+      }
+    }
+
+    async function renderCompleatGalleryCard() {
+      const box = document.getElementById('compleat-gallery-card');
+      if (!box) return;
+
+      try {
+        box.innerHTML = `
+          <div class="text-center text-gray-500 py-4">
+            <i class="fas fa-spinner fa-spin mr-2"></i>กำลังโหลดรูป...
+          </div>
+        `;
+
+        const imgs = await fetchStatusImages(ticketId, 'compleat');
+        box.innerHTML = renderStatusThumbs(imgs, {
+          max: 8,
+          title: 'รูปงานซ่อมเสร็จ (Compleat)',
+          onViewAll: "openStatusGalleryModal('compleat','รูปงานซ่อมเสร็จ')"
+        });
+      } catch (e) {
+        console.error('renderCompleatGalleryCard error:', e);
+        box.innerHTML = `
+          <div class="text-sm text-red-600 bg-red-50 border rounded-lg p-3">
+            <i class="fas fa-exclamation-circle mr-1"></i>โหลดรูปงานซ่อมเสร็จไม่สำเร็จ
+          </div>
+        `;
+      }
+    }
+
+    async function renderFinalGalleryCard() {
+      const box = document.getElementById('final-gallery-card');
+      if (!box) return;
+
+      try {
+        box.innerHTML = `
+          <div class="text-center text-gray-500 py-4">
+            <i class="fas fa-spinner fa-spin mr-2"></i>กำลังโหลดรูป...
+          </div>
+        `;
+
+        const imgs = await fetchStatusImages(ticketId, 'final');
+        box.innerHTML = renderStatusThumbs(imgs, {
+          max: 8,
+          title: 'รูปปิดงาน/ส่งมอบ (Final)',
+          onViewAll: "openStatusGalleryModal('final','รูปปิดงาน/ส่งมอบ')"
+        });
+      } catch (e) {
+        console.error('renderFinalGalleryCard error:', e);
+        box.innerHTML = `
+          <div class="text-sm text-red-600 bg-red-50 border rounded-lg p-3">
+            <i class="fas fa-exclamation-circle mr-1"></i>โหลดรูปปิดงาน/ส่งมอบไม่สำเร็จ
+          </div>
+        `;
+      }
+    }
+
+    async function loadTicket() {
+      if (!ticketId) {
+        // Redirect to tickets list if no ID provided
+        Swal.fire({
+          icon: 'warning',
+          title: 'ไม่พบหมายเลข Ticket',
+          text: 'กรุณาเลือก Ticket จากรายการ',
+          showConfirmButton: true,
+          confirmButtonText: 'ไปที่รายการ Ticket'
+        }).then(() => {
+          window.location.href = '/tickets.html';
+        });
+        return;
+      }
+
+      try {
+        const response = await axios.get(`${API_URL}/tickets/${ticketId}`);
+        if (response.data.success) {
+          currentTicket = response.data.ticket || response.data.data;
+          STATUS_IMAGE_CACHE = { compleat: null, final: null };
+
+          displayTicket(currentTicket);
+          
+          // Display attachments from ticket response directly
+          if (currentTicket.attachments && Array.isArray(currentTicket.attachments)) {
+            displayAttachments(currentTicket.attachments);
+          } else {
+            // Fallback: Load attachments separately
+            loadAttachments(currentTicket.id);
+          }
+
+          document.getElementById('loading').classList.add('hidden');
+          document.getElementById('ticket-content').classList.remove('hidden');
+
+          applyRoleLockToStatusSelect();
+          applyRoleUiLock();
+        } else {
+          showError('ไม่พบข้อมูล Ticket');
+        }
+      } catch (error) {
+        console.error('Error loading ticket:', error);
+        showError('เกิดข้อผิดพลาดในการโหลดข้อมูล: ' + (error.response?.data?.message || error.message));
+      }
+    }
+
+    function pickFirst(...vals) {
+      for (const v of vals) {
+        if (v !== undefined && v !== null && String(v).trim() !== '' && v !== '-') return v;
+      }
+      return null;
+    }
+
+    function displayTicket(ticket) {
+      window.currentTicket = ticket;
+
+      document.getElementById('ticket-number').textContent = ticket.ticket_number || '-';
+      document.getElementById('created-date').textContent = formatDate(ticket.created_at);
+      document.getElementById('status-badge').innerHTML = getStatusBadge(ticket.status, ticket.status_text || getStatusText(ticket.status));
+
+      if (ticket.status === 'completed') {
+        const surveyUrl = `${window.location.origin}/survey.html?ticket=${ticket.id}`;
+        document.getElementById('survey-link-input').value = surveyUrl;
+        document.getElementById('survey-link-section').classList.remove('hidden');
+      }
+
+      document.getElementById('customer-name').textContent =
+        pickFirst(ticket.customer_name, ticket.reporter_name, ticket.full_name) || '-';
+      document.getElementById('customer-phone').textContent =
+        pickFirst(ticket.customer_phone, ticket.phone_number, ticket.phone, ticket.customer_tel) || '-';
+      document.getElementById('customer-email').textContent =
+        pickFirst(ticket.customer_email, ticket.email, ticket.email_address) || '-';
+      document.getElementById('customer-company').textContent =
+        pickFirst(ticket.company_name, ticket.customer_company, ticket.company) || '-';
+      document.getElementById('customer-address').textContent =
+        pickFirst(ticket.customer_address, ticket.address) || '-';
+
+      document.getElementById('product-brand').textContent = pickFirst(ticket.brand, ticket.product_name) || '-';
+      document.getElementById('product-model-fg').textContent = ticket.model_fg || '-';
+      document.getElementById('product-serial').textContent = pickFirst(ticket.serial_number, ticket.lot_no) || '-';
+      document.getElementById('purchase-date').textContent = ticket.purchase_date ? formatDate(ticket.purchase_date) : '-';
+      document.getElementById('sod-number').textContent = ticket.sod_number || '-';
+      document.getElementById('store-name').textContent = ticket.store_name || '-';
+      document.getElementById('receipt-number').textContent = ticket.receipt_number || '-';
+
+      const warrantyStatusEl = document.getElementById('warranty-status');
+      if (ticket.warranty_status === 'in_warranty') {
+        warrantyStatusEl.textContent = 'อยู่ในประกัน';
+        warrantyStatusEl.className = 'font-semibold text-green-600';
+      } else if (ticket.warranty_status === 'out_of_warranty') {
+        warrantyStatusEl.textContent = 'ไม่อยู่ในประกัน';
+        warrantyStatusEl.className = 'font-semibold text-red-600';
+      } else {
+        warrantyStatusEl.textContent = '-';
+        warrantyStatusEl.className = 'font-semibold text-gray-600';
+      }
+
+      document.getElementById('problem-type').textContent = ticket.problem_type || 'ไม่ระบุ';
+      document.getElementById('urgency-badge').innerHTML = getUrgencyBadge(ticket.urgency || ticket.urgency_level);
+      document.getElementById('problem-description').textContent = ticket.problem_description || ticket.problem || '-';
+
+      document.getElementById('service-type').textContent = getServiceTypeText(ticket.service_type);
+      document.getElementById('urgency-level-badge').innerHTML = getUrgencyBadge(ticket.urgency || ticket.urgency_level);
+      document.getElementById('preferred-date').textContent = ticket.preferred_date ? formatDate(ticket.preferred_date) : '-';
+      document.getElementById('preferred-time').textContent = ticket.preferred_time || '-';
+
+      if (ticket.assigned_to) {
+        document.getElementById('current-technician').classList.remove('hidden');
+        document.getElementById('assigned-tech-name').textContent = ticket.assigned_technician || `User ${ticket.assigned_to}`;
+        document.getElementById('technician-select').value = String(ticket.assigned_to);
+        originalTechnicianId = ticket.assigned_to;
+      } else {
+        originalTechnicianId = null;
+      }
+
+      loadTimeline(ticket);
+
+      // ✅ แก้ไข 4: แสดงประวัติการเปลี่ยนสถานะจาก logs
+      if (ticket.logs && Array.isArray(ticket.logs) && ticket.logs.length > 0) {
+        displayTransitionHistory(ticket.logs);
+      } else {
+        document.getElementById('transition-history-container').innerHTML = 
+          '<p class="text-gray-500 text-sm text-center py-4">ยังไม่มีประวัติการเปลี่ยนสถานะ</p>';
+      }
+
+      const compleatSection = document.getElementById('compleat-section');
+      const finalSection    = document.getElementById('final-section');
+      const st = String(ticket.status || '').trim();
+
+      const showCompleat = ['repaired', 'delivering', 'completed', 'survey_sent', 'closed'].includes(st);
+      const showFinal    = ['completed', 'survey_sent', 'closed'].includes(st);
+
+      if (compleatSection) compleatSection.classList.toggle('hidden', !showCompleat);
+      if (finalSection)    finalSection.classList.toggle('hidden', !showFinal);
+
+      if (showCompleat) renderCompleatGalleryCard();
+      if (showFinal)    renderFinalGalleryCard();
+
+      // ✅ Task Management: Show task section if status is "มอบหมายงาน task"
+      updateTaskManagementSection(ticket);
+
+      applyRoleLockToStatusSelect();
+      applyRoleUiLock();
+    }
+
+    async function loadTechnicians() {
+      try {
+        // ✅ Use /users/technicians endpoint (no permission required)
+        const response = await axios.get(`${API_URL}/users/technicians`);
+        const techSelect = document.getElementById('technician-select');
+        if (!techSelect) return;
+
+        techSelect.innerHTML = '<option value="">-- เลือกช่าง --</option>';
+
+        if (response.data.success) {
+          const technicians = response.data.technicians || [];
+          technicians.forEach(u => {
+            const opt = document.createElement('option');
+            opt.value = String(u.id);
+            opt.textContent = u.full_name || u.name || `User ${u.id}`;
+            techSelect.appendChild(opt);
+          });
+        }
+      } catch (e) {
+        console.error('Error loading technicians:', e);
+      }
+    }
+
+    function getAttachmentTypeByStatus(status) {
+      if (status === 'repaired') return 'compleat';
+      if (status === 'completed') return 'final';
+      return null;
+    }
+
+    async function uploadStatusImages(ticketId, images, status) {
+      if (!ticketId) throw new Error('missing ticketId');
+      if (!Array.isArray(images) || images.length === 0) return;
+
+      const attachment_type = getAttachmentTypeByStatus(status);
+      if (!attachment_type) return;
+
+      return axios.post(`${API_URL}/tickets/${ticketId}/status-history/latest/images`, {
+        images,
+        uploaded_by: currentUser?.id || null,
+        attachment_type
+      });
+    }
+
+    function canChangeStatusByPolicy() {
+      const role = String(currentUser?.role || '').trim();
+      const currentStatus = String(currentTicket?.status || '').trim();
+      const allowedNext = new Set(getAllowedNextByRole(role, currentStatus));
+      const canOverride = !!ROLE_POLICY[role]?.canOverride;
+      return canOverride || allowedNext.size > 0;
+    }
+
+    document.getElementById('status-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      if (!canChangeStatusByPolicy()) {
+        return swalToast('warning', 'คุณไม่มีสิทธิ์เปลี่ยนสถานะ');
+      }
+
+      if (!validateImageUpload()) return;
+
+      const status = document.getElementById('status-select').value;
+      const note = document.getElementById('status-note').value;
+
+      const role = String(currentUser?.role || '').trim();
+      const currentStatus = String(currentTicket?.status || '').trim();
+      const allowedNext = new Set(getAllowedNextByRole(role, currentStatus));
+      const canOverride = !!ROLE_POLICY[role]?.canOverride;
+
+      const canSelect = (status === currentStatus) || canOverride || allowedNext.has(status);
+      if (!canSelect) return swalToast('warning', 'คุณไม่มีสิทธิ์เปลี่ยนเป็นสถานะนี้');
+
+      // การยืนยันพิเศษสำหรับสถานะ "ยกเลิก"
+      if (status === 'cancelled') {
+        const confirmCancel = await swalConfirm({
+          title: '⚠️ ยืนยันการยกเลิกงาน?',
+          text: 'เมื่อยกเลิกแล้วจะไม่สามารถย้อนกลับได้ กรุณาระบุเหตุผลในหมายเหตุ',
+          confirmText: 'ยืนยัน - ยกเลิกงาน',
+          cancelText: 'ไม่ยกเลิก',
+          icon: 'warning',
+          confirmButtonColor: '#dc2626'
+        });
+        
+        if (!confirmCancel) return;
+        
+        // ตรวจสอบว่ามีหมายเหตุหรือไม่
+        if (!note.trim()) {
+          return swalToast('warning', 'กรุณาระบุเหตุผลในการยกเลิกงานในช่องหมายเหตุ');
+        }
+      }
+
+      const ok = await swalConfirm({
+        title: 'ยืนยันการเปลี่ยนสถานะ?',
+        text: `เปลี่ยนเป็น "${getStatusText(status)}"`,
+        confirmText: 'เปลี่ยนสถานะ',
+        cancelText: 'ยกเลิก',
+        icon: 'question'
+      });
+      if (!ok) return;
+
+      try {
+        swalLoading('กำลังบันทึก...');
+
+        const resp = await axios.put(`${API_URL}/tickets/${ticketId}/status`, {
+          status,
+          note,
+          user: currentUser
+        });
+
+        if (!resp.data?.success) {
+          Swal.close();
+          return swalError('เปลี่ยนสถานะไม่สำเร็จ', resp.data?.message || '');
+        }
+
+        // Upload images for repaired/completed status
+        if ((status === 'repaired' || status === 'completed') && uploadedImages.length > 0) {
+          await uploadStatusImages(ticketId, uploadedImages, status);
+        }
+
+        // Save task number for assign_task status
+        if (status === 'assign_task') {
+          const taskNumberInline = document.getElementById('task-number-inline-input');
+          const taskNumber = taskNumberInline?.value?.trim();
+          
+          if (taskNumber) {
+            try {
+              await axios.put(`${API_URL}/tickets/${ticketId}/task-number`, {
+                task_number: taskNumber
+              });
+            } catch (taskError) {
+              console.error('Error saving task number:', taskError);
+              // ไม่ block การทำงาน ถ้าบันทึก task number ไม่สำเร็จ
+            }
+          }
+        }
+
+        Swal.close();
+        swalSuccess('บันทึกเรียบร้อย');
+
+        document.getElementById('status-note').value = '';
+        uploadedImages = [];
+        updateImagePreview();
+
+        // Clear task number inline input
+        const taskNumberInline = document.getElementById('task-number-inline-input');
+        if (taskNumberInline) taskNumberInline.value = '';
+
+        await loadTicket();
+        await loadStatusList();
+      } catch (error) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการบันทึก', error.response?.data?.message || error.message);
+      }
+    });
+
+    document.getElementById('technician-select')?.addEventListener('change', (e) => {
+      const section = document.getElementById('reassign-reason-section');
+      const currentTechId = e.target.value;
+      if (originalTechnicianId && currentTechId && currentTechId !== String(originalTechnicianId)) section.classList.remove('hidden');
+      else section.classList.add('hidden');
+    });
+
+    // ✅ แก้ไข 1: แสดง/ซ่อน input หมายเหตุเมื่อเลือก "อื่นๆ (ระบุในหมายเหตุ)"
+    document.getElementById('reassign-reason')?.addEventListener('change', (e) => {
+      const noteSection = document.getElementById('reassign-note-section');
+      const noteInput = document.getElementById('reassign-note');
+      
+      // แสดงเมื่อเลือก "อื่นๆ" หรือ "อื่นๆ (ระบุในหมายเหตุ)"
+      if (e.target.value === 'อื่นๆ' || e.target.value === 'อื่นๆ (ระบุในหมายเหตุ)') {
+        noteSection.classList.remove('hidden');
+        noteInput.required = true;
+      } else {
+        noteSection.classList.add('hidden');
+        noteInput.required = false;
+        noteInput.value = '';
+      }
+    });
+
+    document.getElementById('assign-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const technicianId = document.getElementById('technician-select').value;
+      const reassignReason = document.getElementById('reassign-reason').value;
+      const reassignNote = document.getElementById('reassign-note').value;
+      const isReassign = !document.getElementById('reassign-reason-section').classList.contains('hidden');
+
+      if (!technicianId) return swalToast('warning', 'กรุณาเลือกช่าง');
+      if (isReassign && !reassignReason) return swalToast('warning', 'กรุณาเลือกเหตุผลในการเปลี่ยนช่าง');
+      if (isReassign && reassignReason === 'อื่นๆ' && !reassignNote.trim()) {
+        return swalToast('warning', 'กรุณาระบุหมายเหตุเพิ่มเติม');
+      }
+
+      const ok = await swalConfirm({
+        title: 'ยืนยันการมอบหมายงาน?',
+        text: 'ต้องการมอบหมายงานให้ช่างท่านนี้ใช่หรือไม่',
+        confirmText: 'มอบหมาย',
+        cancelText: 'ยกเลิก',
+        icon: 'question'
+      });
+      if (!ok) return;
+
+      try {
+        swalLoading('กำลังบันทึก...');
+        
+        // เตรียม payload - ถ้าเลือก "อื่นๆ" ให้รวม note เข้ากับ reason
+        const finalReason = reassignReason === 'อื่นๆ' && reassignNote.trim()
+          ? `อื่นๆ: ${reassignNote.trim()}`
+          : reassignReason;
+        
+        const response = await axios.put(`${API_URL}/tickets/${ticketId}/assign`, {
+          technician_id: technicianId,
+          reason: finalReason || undefined
+        });
+        Swal.close();
+
+        if (response.data.success) {
+          swalSuccess('มอบหมายงานเรียบร้อย');
+          await loadTicket();
+          await loadStatusList();
+        } else {
+          swalError('มอบหมายงานไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (error) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการมอบหมายงาน', error.response?.data?.message || error.message);
+      }
+    });
+
+    function toggleEditCustomer(forceViewOnly = false) {
+      if (!forceViewOnly && !canEditCustomerProduct()) {
+        return swalToast('warning', 'คุณไม่มีสิทธิ์แก้ไขข้อมูลลูกค้า');
+      }
+
+      const viewMode = document.getElementById('customer-view');
+      const editMode = document.getElementById('customer-edit');
+      const isEditing = editMode.classList.contains('hidden');
+
+      if (isEditing && !forceViewOnly) {
+        document.getElementById('edit-customer-name').value = document.getElementById('customer-name').textContent;
+        document.getElementById('edit-customer-phone').value = document.getElementById('customer-phone').textContent;
+        document.getElementById('edit-customer-email').value = document.getElementById('customer-email').textContent;
+        document.getElementById('edit-customer-company').value = document.getElementById('customer-company').textContent;
+        document.getElementById('edit-customer-address').value = document.getElementById('customer-address').textContent;
+
+        viewMode.classList.add('hidden');
+        editMode.classList.remove('hidden');
+        document.getElementById('edit-customer-btn').textContent = 'กำลังแก้ไข';
+      } else {
+        viewMode.classList.remove('hidden');
+        editMode.classList.add('hidden');
+        document.getElementById('edit-customer-btn').textContent = 'แก้ไข';
+      }
+    }
+
+    async function saveCustomerInfo(e) {
+      e.preventDefault();
+      if (!canEditCustomerProduct()) return swalToast('warning', 'คุณไม่มีสิทธิ์บันทึกข้อมูลลูกค้า');
+
+      const customerData = {
+        customer_name: document.getElementById('edit-customer-name').value,
+        phone_number: document.getElementById('edit-customer-phone').value,
+        email: document.getElementById('edit-customer-email').value,
+        company_name: document.getElementById('edit-customer-company').value,
+        address: document.getElementById('edit-customer-address').value
+      };
+
+      try {
+        swalLoading('กำลังบันทึก...');
+        const response = await axios.put(`${API_URL}/tickets/${ticketId}/customer`, customerData);
+        Swal.close();
+
+        if (response.data.success) {
+          swalSuccess('บันทึกข้อมูลลูกค้าเรียบร้อย');
+          toggleEditCustomer(true);
+          await loadTicket();
+        } else {
+          swalError('บันทึกไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (error) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการบันทึกข้อมูล', error.response?.data?.message || error.message);
+      }
+    }
+
+    function toggleEditProduct(forceViewOnly = false) {
+      if (!forceViewOnly && !canEditCustomerProduct()) {
+        return swalToast('warning', 'คุณไม่มีสิทธิ์แก้ไขข้อมูลสินค้า');
+      }
+
+      const viewMode = document.getElementById('product-view');
+      const editMode = document.getElementById('product-edit');
+      const isEditing = editMode.classList.contains('hidden');
+
+      if (isEditing && !forceViewOnly) {
+        document.getElementById('edit-product-brand').value = document.getElementById('product-brand').textContent;
+        document.getElementById('edit-product-model-fg').value = document.getElementById('product-model-fg').textContent;
+        document.getElementById('edit-product-serial').value = document.getElementById('product-serial').textContent;
+        document.getElementById('edit-sod-number').value = document.getElementById('sod-number').textContent;
+        document.getElementById('edit-store-name').value = document.getElementById('store-name').textContent;
+        document.getElementById('edit-receipt-number').value = document.getElementById('receipt-number').textContent;
+        document.getElementById('edit-warranty-status').value = currentTicket?.warranty_status || 'in_warranty';
+        document.getElementById('edit-purchase-date').value = (currentTicket?.purchase_date || '').slice(0,10);
+
+        viewMode.classList.add('hidden');
+        editMode.classList.remove('hidden');
+        document.getElementById('edit-product-btn').textContent = 'กำลังแก้ไข';
+      } else {
+        viewMode.classList.remove('hidden');
+        editMode.classList.add('hidden');
+        document.getElementById('edit-product-btn').textContent = 'แก้ไข';
+      }
+    }
+
+    async function saveProductInfo(e) {
+      e.preventDefault();
+      if (!canEditCustomerProduct()) return swalToast('warning', 'คุณไม่มีสิทธิ์บันทึกข้อมูลสินค้า');
+
+      const productData = {
+        brand: document.getElementById('edit-product-brand').value,
+        model_fg: document.getElementById('edit-product-model-fg').value,
+        serial_number: document.getElementById('edit-product-serial').value,
+        purchase_date: document.getElementById('edit-purchase-date').value,
+        sod_number: document.getElementById('edit-sod-number').value,
+        store_name: document.getElementById('edit-store-name').value,
+        receipt_number: document.getElementById('edit-receipt-number').value,
+        warranty_status: document.getElementById('edit-warranty-status').value
+      };
+
+      try {
+        swalLoading('กำลังบันทึก...');
+        const response = await axios.put(`${API_URL}/tickets/${ticketId}/product`, productData);
+        Swal.close();
+
+        if (response.data.success) {
+          swalSuccess('บันทึกข้อมูลสินค้าเรียบร้อย');
+          toggleEditProduct(true);
+          await loadTicket();
+        } else {
+          swalError('บันทึกไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (error) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการบันทึก', error.response?.data?.message || error.message);
+      }
+    }
+
+    async function loadSpareParts() {
+      try {
+        const tid = new URLSearchParams(window.location.search).get('id');
+        const response = await axios.get(`${API_URL}/tickets/${tid}/spare-parts`);
+        if (response.data.success) displaySpareParts(response.data.data);
+      } catch (e) {
+        console.error('Error loading spare parts:', e);
+      }
+    }
+
+    function displaySpareParts(parts) {
+      const list = document.getElementById('spare-parts-list');
+      const sum = document.getElementById('spare-parts-summary');
+      const total = document.getElementById('total-parts');
+
+      if (!parts || parts.length === 0) {
+        list.innerHTML = `
+          <div class="text-center text-gray-500 py-8">
+            <i class="fas fa-box-open text-5xl mb-3 opacity-50"></i>
+            <p>ยังไม่มีรายการอะไหล่</p>
+            <p class="text-sm mt-1">คลิก "เพิ่มอะไหล่" เพื่อเพิ่มรายการ</p>
+          </div>
+        `;
+        sum.classList.add('hidden');
+        return;
+      }
+
+      list.innerHTML = parts.map(p => `
+        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+          <div class="flex justify-between items-start">
+            <div class="flex-1">
+              <div class="flex items-center mb-2">
+                <span class="bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-bold mr-2">x${p.quantity}</span>
+                <h4 class="font-bold text-gray-800">${p.part_name}</h4>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-sm text-gray-600">
+                <div><span class="font-semibold">รหัส:</span> ${p.part_code}</div>
+                <div><span class="font-semibold">Serial/Lot:</span> ${p.part_number}</div>
+              </div>
+              <div class="text-xs text-gray-500 mt-2">
+                <i class="fas fa-user mr-1"></i>เพิ่มโดย: ${p.added_by}
+                <span class="ml-3"><i class="fas fa-clock mr-1"></i>${formatDateTime(p.added_at)}</span>
+              </div>
+            </div>
+            <div class="flex space-x-2 ml-4">
+              <button onclick="editSparePart(${p.id})" class="text-blue-600 hover:text-blue-800 p-2" title="แก้ไข">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="deleteSparePart(${p.id})" class="text-red-600 hover:text-red-800 p-2" title="ลบ">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      sum.classList.remove('hidden');
+      total.textContent = `${parts.length} รายการ`;
+    }
+
+    async function openAddSparePartModal() {
+      document.getElementById('sparePartModalTitle').textContent = 'เพิ่มอะไหล่';
+      document.getElementById('sparePartForm').reset();
+      document.getElementById('spare-part-id').value = '';
+      document.getElementById('sparePartModal').classList.remove('hidden');
+    }
+
+    function closeSparePartModal() {
+      document.getElementById('sparePartModal').classList.add('hidden');
+      document.getElementById('sparePartForm').reset();
+    }
+
+    async function editSparePart(partId) {
+      try {
+        const tid = new URLSearchParams(window.location.search).get('id');
+        const response = await axios.get(`${API_URL}/tickets/${tid}/spare-parts`);
+        if (response.data.success) {
+          const part = response.data.data.find(x => x.id === partId);
+          if (!part) return;
+
+          document.getElementById('sparePartModalTitle').textContent = 'แก้ไขอะไหล่';
+          document.getElementById('spare-part-id').value = part.id;
+          document.getElementById('part-code').value = part.part_code;
+          document.getElementById('part-number').value = part.part_number;
+          document.getElementById('part-name').value = part.part_name;
+          document.getElementById('part-quantity').value = part.quantity;
+          document.getElementById('sparePartModal').classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error('Error loading spare part:', e);
+        swalError('โหลดข้อมูลอะไหล่ไม่สำเร็จ', e.response?.data?.message || e.message);
+      }
+    }
+
+    async function deleteSparePart(partId) {
+      const ok = await swalConfirm({
+        title: 'ยืนยันการลบอะไหล่?',
+        text: 'ลบแล้วไม่สามารถกู้คืนได้',
+        confirmText: 'ลบ',
+        cancelText: 'ยกเลิก',
+        icon: 'warning'
+      });
+      if (!ok) return;
+
+      try {
+        swalLoading('กำลังลบ...');
+        const tid = new URLSearchParams(window.location.search).get('id');
+        const response = await axios.delete(`${API_URL}/tickets/${tid}/spare-parts/${partId}`);
+        Swal.close();
+
+        if (response.data.success) {
+          swalSuccess('ลบรายการเรียบร้อย');
+          await loadSpareParts();
+        } else {
+          swalError('ลบไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (e) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการลบ', e.response?.data?.message || e.message);
+      }
+    }
+
+    document.getElementById('sparePartForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const tid = new URLSearchParams(window.location.search).get('id');
+      const partId = document.getElementById('spare-part-id').value;
+
+      const formData = {
+        part_code: document.getElementById('part-code').value.trim(),
+        part_number: document.getElementById('part-number').value,
+        part_name: document.getElementById('part-name').value.trim(),
+        quantity: parseInt(document.getElementById('part-quantity').value, 10),
+        added_by: currentUser?.full_name || 'Technician'
+      };
+
+      // ตรวจสอบว่ารหัสอะไหล่ซ้ำในตารางหรือไม่ (เฉพาะเพิ่มใหม่)
+      if (!partId) {
+        try {
+          const currentParts = await axios.get(`${API_URL}/tickets/${tid}/spare-parts`);
+          if (currentParts.data.success && currentParts.data.data) {
+            const existingCodes = currentParts.data.data.map(p => p.part_code.trim().toLowerCase());
+            if (existingCodes.includes(formData.part_code.toLowerCase())) {
+              swalError(
+                'รหัสอะไหล่ซ้ำ', 
+                `รหัสอะไหล่ "${formData.part_code}" มีอยู่ในตารางแล้ว<br>กรุณาใช้รหัสอื่น หรือแก้ไขรายการเดิม`
+              );
+              return;
+            }
+          }
+        } catch (checkErr) {
+          console.error('Error checking duplicate:', checkErr);
+        }
+      }
+
+      try {
+        swalLoading('กำลังบันทึก...');
+        let response;
+
+        if (partId) {
+          response = await axios.put(`${API_URL}/tickets/${tid}/spare-parts/${partId}`, formData);
+        } else {
+          response = await axios.post(`${API_URL}/tickets/${tid}/spare-parts`, formData);
+        }
+
+        Swal.close();
+
+        if (response.data.success) {
+          swalSuccess('บันทึกเรียบร้อย');
+          closeSparePartModal();
+          await loadSpareParts();
+        } else {
+          swalError('บันทึกไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (err) {
+        Swal.close();
+        swalError('เกิดข้อผิดพลาดในการบันทึก', err.response?.data?.message || err.message);
+      }
+    });
+
+    async function loadAttachments(tid) {
+      try {
+        const response = await axios.get(`${API_URL}/tickets/${tid}/attachments`);
+        if (response.data.success) {
+          displayAttachments(response.data.data || []);
+        } else {
+          document.getElementById('attachments-container').innerHTML = '<p class="text-center text-gray-500 py-4">ไม่มีไฟล์แนบ</p>';
+        }
+      } catch (e) {
+        console.error('Error loading attachments:', e);
+        document.getElementById('attachments-container').innerHTML = '<p class="text-center text-red-500 py-4">เกิดข้อผิดพลาดในการโหลดไฟล์แนบ</p>';
+      }
+    }
+
+    function escAttr(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
+    }
+
+    function isVideo(a) {
+      // Check attachment_type (from database) or file_type or mime_type
+      return a?.attachment_type === 'video' || 
+             a?.file_type === 'video' || 
+             String(a?.mime_type || '').startsWith('video/') ||
+             String(a?.file_name || '').match(/\.(mp4|mov|avi|webm|mkv)$/i);
+    }
+
+    function isImage(a) {
+      // Check attachment_type (from database) or file_type or mime_type
+      return a?.attachment_type === 'image' || 
+             a?.file_type === 'image' || 
+             String(a?.mime_type || '').startsWith('image/') ||
+             String(a?.file_name || '').match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i);
+    }
+
+    function isReceipt(a) {
+      return a?.file_type === 'receipt' || a?.attachment_type === 'receipt';
+    }
+
+    function displayAttachments(attachments) {
+      const container = document.getElementById('attachments-container');
+      const receiptContainer = document.getElementById('receipt-images-container');
+      const receiptList = document.getElementById('receipt-images-list');
+
+      const all = Array.isArray(attachments) ? attachments : [];
+
+      const receipts = all.filter(isReceipt);
+      const media = all.filter(a => !isReceipt(a) && a?.attachment_type !== 'compleat' && a?.attachment_type !== 'final');
+
+      const images = media.filter(isImage);
+      const videos = media.filter(isVideo);
+
+      if ((!images.length && !videos.length) && (!receipts.length)) {
+        container.innerHTML = `
+          <div class="text-center text-gray-500 py-6 bg-gray-50 rounded-lg border border-dashed">
+            <i class="fas fa-paperclip text-3xl mb-2 opacity-60"></i>
+            <p>ไม่มีรูปหรือวิดีโออาการเสีย</p>
+          </div>
+        `;
+      } else {
+        let html = '';
+
+        if (images.length) {
+          html += `
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              ${images.map(img => {
+                const src = resolveFileSrc(img);
+                const name = escAttr(img.file_name || '');
+                return `
+                  <div class="cursor-pointer">
+                    <img src="${src}" class="w-full h-32 object-cover rounded-lg border"
+                         onclick="openImageModal('${src}', '${name}')">
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        if (videos.length) {
+          html += `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${videos.map(v => {
+                const src = resolveFileSrc(v);
+                const mime = escAttr(v.mime_type || 'video/mp4');
+                return `
+                  <video controls class="w-full rounded-lg border">
+                    <source src="${src}" type="${mime}">
+                  </video>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        container.innerHTML = html || `
+          <div class="text-center text-gray-500 py-6 bg-gray-50 rounded-lg border border-dashed">
+            <i class="fas fa-paperclip text-3xl mb-2 opacity-60"></i>
+            <p>ไม่มีรูปหรือวิดีโออาการเสีย</p>
+          </div>
+        `;
+      }
+
+      receiptContainer.classList.remove('hidden');
+
+      if (receipts.length) {
+        receiptList.innerHTML = `
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            ${receipts.map(img => {
+              const src = resolveFileSrc(img);
+              const name = escAttr(img.file_name || '');
+              return `
+                <div class="cursor-pointer">
+                  <img src="${src}" class="w-full h-32 object-cover rounded-lg border"
+                       onclick="openImageModal('${src}', '${name}')">
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        receiptList.innerHTML = `
+          <div class="text-gray-400 text-sm text-center py-4">
+            ไม่มีรูปใบเสร็จ
+          </div>
+        `;
+      }
+    }
+
+    function openImageModal(imageSrc, fileName) {
+      const modal = document.createElement('div');
+      modal.className = 'fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4';
+      modal.onclick = () => modal.remove();
+      modal.innerHTML = `
+        <div class="relative max-w-4xl max-h-full">
+          <button onclick="this.parentElement.parentElement.remove()"
+            class="absolute -top-10 right-0 text-white text-3xl hover:text-gray-300">
+            <i class="fas fa-times"></i>
+          </button>
+          <img src="${imageSrc}" alt="${fileName}" class="max-w-full max-h-screen object-contain rounded-lg">
+          <p class="text-white text-center mt-2">${fileName}</p>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    document.getElementById('status-select')?.addEventListener('change', function() {
+      const selectedStatus = this.value;
+      const imageSection = document.getElementById('image-upload-section');
+      const taskManagementInlineSection = document.getElementById('task-management-inline-section');
+
+      // Show image upload for repaired/completed statuses
+      if (selectedStatus === 'repaired' || selectedStatus === 'completed') {
+        imageSection.classList.remove('hidden');
+      } else {
+        imageSection.classList.add('hidden');
+        uploadedImages = [];
+        updateImagePreview();
+      }
+
+      // Show task management inline for assign_task status
+      if (selectedStatus === 'assign_task') {
+        if (taskManagementInlineSection) {
+          taskManagementInlineSection.classList.remove('hidden');
+        }
+      } else {
+        if (taskManagementInlineSection) {
+          taskManagementInlineSection.classList.add('hidden');
+        }
+      }
+    });
+
+    document.getElementById('image-upload-input')?.addEventListener('change', function(e) {
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        if (file.type.startsWith('image/')) {
+          compressImage(file, (compressed) => {
+            uploadedImages.push({ name: file.name, data: compressed, size: compressed.length });
+            updateImagePreview();
+          });
+        }
+      });
+      e.target.value = '';
+    });
+
+    function compressImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          let w = img.width, h = img.height;
+          const maxSize = 1024;
+
+          if (w > h) { if (w > maxSize) { h = h * (maxSize / w); w = maxSize; } }
+          else { if (h > maxSize) { w = w * (maxSize / h); h = maxSize; } }
+
+          canvas.width = w; canvas.height = h;
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const compressed = canvas.toDataURL('image/jpeg', 0.7);
+          callback(compressed);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateImagePreview() {
+      const container = document.getElementById('image-preview-container');
+      const countSpan = document.getElementById('image-count');
+      const errorMsg = document.getElementById('image-upload-error');
+
+      if (!container || !countSpan || !errorMsg) return;
+
+      countSpan.textContent = uploadedImages.length;
+      if (uploadedImages.length >= 2) errorMsg.classList.add('hidden');
+
+      container.innerHTML = '';
+      uploadedImages.forEach((img, index) => {
+        const div = document.createElement('div');
+        div.className = 'relative group';
+        div.innerHTML = `
+          <img src="${img.data}" class="w-full h-32 object-cover rounded-lg border-2 border-gray-300">
+          <button type="button" onclick="removeImage(${index})"
+            class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+            <i class="fas fa-times text-xs"></i>
+          </button>
+          <p class="text-xs text-gray-600 mt-1 truncate">${img.name}</p>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removeImage(index) {
+      uploadedImages.splice(index, 1);
+      updateImagePreview();
+    }
+
+    function validateImageUpload() {
+      const imageSection = document.getElementById('image-upload-section');
+      const errorMsg = document.getElementById('image-upload-error');
+      if (!imageSection || !errorMsg) return true;
+
+      if (!imageSection.classList.contains('hidden')) {
+        if (uploadedImages.length < 2) {
+          errorMsg.classList.remove('hidden');
+          imageSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          swalToast('warning', 'กรุณาแนบรูปอย่างน้อย 2 รูป');
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function loadTimeline(ticket) {
+      const timeline = document.getElementById('timeline');
+      if (!timeline) return;
+
+      let timelineHTML = `
+        <div class="flex items-start space-x-3 pb-4 border-l-2 border-blue-500 pl-4">
+          <div class="bg-blue-500 rounded-full p-2 -ml-6">
+            <i class="fas fa-plus text-white text-xs"></i>
+          </div>
+          <div class="flex-1">
+            <p class="font-semibold text-gray-800">Ticket สร้างขึ้น</p>
+            <p class="text-sm text-gray-600">${formatDateTime(ticket.created_at)}</p>
+            <p class="text-sm text-gray-500">สร้างโดย: ${ticket.customer_name || ticket.reporter_name || 'ลูกค้า'}</p>
+          </div>
+        </div>
+      `;
+
+      if (!ticket.status_history || ticket.status_history.length === 0) {
+        timelineHTML += `
+          <div class="flex items-start space-x-3 pb-4 border-l-2 border-gray-300 pl-4">
+            <div class="bg-gray-400 rounded-full p-2 -ml-6">
+              <i class="fas fa-flag text-white text-xs"></i>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">สถานะปัจจุบัน</p>
+              <p class="text-sm text-gray-600">${getStatusText(ticket.status)}</p>
+              <p class="text-sm text-gray-500 mt-1">ยังไม่มีการเปลี่ยนแปลงสถานะ</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if (Array.isArray(ticket.status_history) && ticket.status_history.length > 0) {
+        const items = ticket.status_history.slice().reverse();
+        items.forEach(h => {
+          const hid = h.id || h.history_id || h.status_history_id;
+          const statusKey = String(h.status || h.new_status || '').trim();
+          const txt = h.status_text || getStatusText(statusKey);
+          const note = h.note || h.remark || '';
+          const at = h.created_at || h.changed_at || h.updated_at || '';
+
+          const isRepaired = statusKey === 'repaired';
+          const isCompleted = statusKey === 'completed';
+          const shouldShowImages = isRepaired || isCompleted;
+          const imgType = isRepaired ? 'compleat' : isCompleted ? 'final' : null;
+
+          const inlineId = `inline-${imgType || 'none'}-${hid || at || Math.random().toString(16).slice(2)}`;
+
+          timelineHTML += `
+            <div class="flex items-start space-x-3 pb-4 border-l-2 border-gray-300 pl-4">
+              <div class="bg-indigo-500 rounded-full p-2 -ml-6">
+                <i class="fas fa-sync text-white text-xs"></i>
+              </div>
+
+              <div class="flex-1">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex-1">
+                    <p class="font-semibold text-gray-800">เปลี่ยนสถานะ: ${txt}</p>
+                    <p class="text-sm text-gray-600">${at ? formatDateTime(at) : ''}</p>
+                    ${note ? `<p class="text-sm text-gray-500 mt-1">หมายเหตุ: ${note}</p>` : ''}
+
+                    ${shouldShowImages ? `
+                      <div id="${inlineId}" class="mt-2" data-img-type="${imgType}">
+                        <div class="text-sm text-gray-500 bg-gray-50 border border-dashed rounded-lg p-3">
+                          <i class="fas fa-spinner fa-spin mr-2"></i>กำลังโหลดรูป...
+                        </div>
+                      </div>
+                    ` : ``}
+                  </div>
+
+                  ${isRepaired ? `
+                    <button type="button"
+                      onclick="openStatusGalleryModal('compleat','รูปงานซ่อมเสร็จ')"
+                      class="shrink-0 px-3 py-2 text-sm bg-green-50 text-green-700 rounded-lg border border-green-200 hover:bg-green-100">
+                      <i class="fas fa-images mr-1"></i>ดูรูปซ่อมเสร็จ
+                    </button>
+                  ` : isCompleted ? `
+                    <button type="button"
+                      onclick="openStatusGalleryModal('final','รูปปิดงาน/ส่งมอบ')"
+                      class="shrink-0 px-3 py-2 text-sm bg-blue-50 text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100">
+                      <i class="fas fa-images mr-1"></i>ดูรูปปิดงาน
+                    </button>
+                  ` : '' }
+                </div>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      timeline.innerHTML = timelineHTML;
+
+      (async () => {
+        try {
+          const compleatImgs = await fetchStatusImages(ticketId, 'compleat');
+          const finalImgs = await fetchStatusImages(ticketId, 'final');
+
+          document.querySelectorAll('[id^="inline-"]').forEach(el => {
+            const t = el.getAttribute('data-img-type');
+            const imgs = (t === 'final') ? finalImgs : (t === 'compleat') ? compleatImgs : [];
+            const title = (t === 'final') ? 'รูปปิดงาน/ส่งมอบ' : 'รูปงานซ่อมเสร็จ';
+            const onViewAll = (t === 'final')
+              ? "openStatusGalleryModal('final','รูปปิดงาน/ส่งมอบ')"
+              : "openStatusGalleryModal('compleat','รูปงานซ่อมเสร็จ')";
+            el.innerHTML = renderStatusThumbs(imgs, { max: 4, title, onViewAll });
+          });
+        } catch (e) {
+          console.error('inline image load error:', e);
+          document.querySelectorAll('[id^="inline-"]').forEach(el => {
+            el.innerHTML = `
+              <div class="mt-2 text-sm text-red-600 bg-red-50 border rounded-lg p-3">
+                <i class="fas fa-exclamation-circle mr-1"></i>โหลดรูปไม่สำเร็จ
+              </div>
+            `;
+          });
+        }
+      })();
+    }
+
+    function getStatusBadge(status, statusText) {
+      const colors = {
+        new: 'bg-blue-100 text-blue-800',
+        admin_review: 'bg-yellow-100 text-yellow-800',
+        assigned: 'bg-purple-100 text-purple-800',
+        assign_task: 'bg-purple-100 text-purple-800',
+
+        in_progress: 'bg-orange-100 text-orange-800',
+
+        waiting_spare_part: 'bg-pink-100 text-pink-800',
+        requisition: 'bg-rose-100 text-rose-800',
+        part_ready: 'bg-green-100 text-green-800',
+
+        repaired: 'bg-green-100 text-green-800',
+
+        pending_transport: 'bg-teal-100 text-teal-800',
+        in_transport: 'bg-cyan-100 text-cyan-800',
+        delivering: 'bg-sky-100 text-sky-800',
+
+        completed: 'bg-emerald-100 text-emerald-800',
+
+        cancelled: 'bg-red-100 text-red-800',
+        on_hold: 'bg-amber-100 text-amber-800',
+
+        survey_sent: 'bg-indigo-100 text-indigo-800',
+        closed: 'bg-gray-200 text-gray-800'
+      };
+
+      const color = colors[status] || 'bg-gray-100 text-gray-800';
+
+      return `
+        <span class="px-4 py-2 rounded-full text-sm font-semibold inline-block ${color}">
+          ${statusText || getStatusText(status)}
+        </span>
+      `;
+    }
+
+    function getUrgencyBadge(urgency) {
+      const badges = {
+        low: '<span class="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">ต่ำ</span>',
+        medium: '<span class="px-3 py-1 rounded-full text-sm font-semibold bg-yellow-100 text-yellow-800">ปานกลาง</span>',
+        high: '<span class="px-3 py-1 rounded-full text-sm font-semibold bg-orange-100 text-orange-800">สูง</span>',
+        urgent: '<span class="px-3 py-1 rounded-full text-sm font-semibold bg-red-100 text-red-800">ด่วนมาก</span>'
+      };
+      return badges[urgency] || badges.medium;
+    }
+
+    function getServiceTypeText(serviceType) {
+      const types = {
+        repair: '🔧 ส่งซ่อม',
+        onsite: '🏠 นัดช่างซ่อมถึงที่',
+        replace: '🔄 เปลี่ยนสินค้า',
+        refund: '💰 คืนเงิน',
+        center: '🏢 ส่งศูนย์/รับที่ศูนย์'
+      };
+      return types[serviceType] || serviceType || '-';
+    }
+
+    function formatDate(dateString) {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function formatDateTime(dateString) {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('th-TH', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    async function sendEmailNotification() {
+      swalToast('info', '📧 ฟีเจอร์นี้จะทำงานเมื่อเชื่อม SMTP แล้ว');
+    }
+
+    function printTicket() {
+      const originalTitle = document.title;
+      const ticket = window.currentTicket || {};
+      document.title = `Ticket ${ticket.ticket_number || 'Details'} - Fasicare Service Desk`;
+      window.print();
+      setTimeout(() => { document.title = originalTitle; }, 100);
+    }
+
+    function openServiceAgreement() {
+      if (ticketId) window.open(`/service-agreement.html?id=${ticketId}`, '_blank');
+      else swalToast('warning', 'ไม่พบหมายเลข Ticket');
+    }
+
+    function copySurveyLink() {
+      const input = document.getElementById('survey-link-input');
+      if (!input) return;
+
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        swalToast('success', 'คัดลอกลิงก์แล้ว');
+      } catch (e) {
+        swalError('คัดลอกไม่สำเร็จ', 'กรุณาคัดลอกด้วยตนเอง');
+      }
+    }
+
+    // ✅ แก้ไข 4: ฟังก์ชันแสดงประวัติการเปลี่ยนสถานะจาก logs
+    function displayTransitionHistory(logs) {
+      const container = document.getElementById('transition-history-container');
+      
+      if (!logs || !Array.isArray(logs) || logs.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">ยังไม่มีประวัติการเปลี่ยนสถานะ</p>';
+        return;
+      }
+
+      // เรียงจากใหม่ไปเก่า
+      const sortedLogs = [...logs].sort((a, b) => 
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+
+      const html = sortedLogs.map((log, index) => {
+        const isFirst = index === 0;
+        const actionText = getActionText(log.action);
+        const iconClass = getActionIcon(log.action);
+        const colorClass = getActionColor(log.action);
+        const userName = log.user_name || 'ระบบ';
+        const date = formatDateTime(log.created_at);
+        
+        return `
+          <div class="flex gap-4 ${!isFirst ? 'mt-4' : ''}">
+            <div class="flex flex-col items-center">
+              <div class="${colorClass} text-white rounded-full p-3 shadow-md">
+                <i class="${iconClass} text-lg"></i>
+              </div>
+              ${!isFirst ? '<div class="w-0.5 bg-gray-300 h-full mt-2"></div>' : ''}
+            </div>
+            
+            <div class="flex-1 pb-6">
+              <div class="bg-gray-50 rounded-lg p-4 border-l-4 ${colorClass.replace('bg-', 'border-')}">
+                <div class="flex justify-between items-start mb-2">
+                  <h4 class="font-semibold text-gray-800">${actionText}</h4>
+                  <span class="text-xs text-gray-500">${date}</span>
+                </div>
+                
+                <div class="text-sm text-gray-600 space-y-1">
+                  <div><strong>ผู้ดำเนินการ:</strong> ${userName}</div>
+                  ${log.old_value ? `<div><strong>จาก:</strong> ${getStatusText(log.old_value) || log.old_value}</div>` : ''}
+                  ${log.new_value ? `<div><strong>เป็น:</strong> ${getStatusText(log.new_value) || log.new_value}</div>` : ''}
+                  ${log.comment ? `<div><strong>หมายเหตุ:</strong> ${escapeHtml(log.comment)}</div>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = html;
+    }
+
+    // Helper functions สำหรับ transition history
+    function getActionText(action) {
+      const actions = {
+        'created': 'สร้าง Ticket',
+        'assigned': 'มอบหมายงาน',
+        'status_changed': 'เปลี่ยนสถานะ',
+        'updated': 'อัปเดตข้อมูล',
+        'commented': 'เพิ่มความคิดเห็น',
+        'completed': 'เสร็จสิ้น',
+        'cancelled': 'ยกเลิก'
+      };
+      return actions[action] || action || 'ดำเนินการ';
+    }
+
+    function getActionIcon(action) {
+      const icons = {
+        'created': 'fas fa-plus-circle',
+        'assigned': 'fas fa-user-check',
+        'status_changed': 'fas fa-exchange-alt',
+        'updated': 'fas fa-edit',
+        'commented': 'fas fa-comment',
+        'completed': 'fas fa-check-circle',
+        'cancelled': 'fas fa-times-circle'
+      };
+      return icons[action] || 'fas fa-info-circle';
+    }
+
+    function getActionColor(action) {
+      const colors = {
+        'created': 'bg-blue-500',
+        'assigned': 'bg-green-500',
+        'status_changed': 'bg-purple-500',
+        'updated': 'bg-yellow-500',
+        'commented': 'bg-gray-500',
+        'completed': 'bg-teal-500',
+        'cancelled': 'bg-red-500'
+      };
+      return colors[action] || 'bg-gray-500';
+    }
+
+    function formatDateTime(dateString) {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      const options = {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      };
+      return date.toLocaleDateString('th-TH', options);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ฟังก์ชันสร้างใบเบิก
+    async function createRequisition() {
+      if (!currentTicket) {
+        return swalToast('warning', 'ไม่พบข้อมูล Ticket');
+      }
+
+      // ตรวจสอบว่ามีอะไหล่หรือไม่
+      let parts = [];
+      try {
+        const partsResponse = await axios.get(`${API_URL}/tickets/${currentTicket.id}/spare-parts`);
+        parts = partsResponse.data?.data || [];
+        
+        if (parts.length === 0) {
+          return swalToast('warning', 'กรุณาเพิ่มอะไหล่ก่อนสร้างใบเบิก');
+        }
+      } catch (err) {
+        console.error('Error checking spare parts:', err);
+        return swalToast('error', 'ไม่สามารถโหลดข้อมูลอะไหล่ได้');
+      }
+
+      const ok = await swalConfirm({
+        title: 'ยืนยันการสร้างใบเบิก?',
+        text: `ระบบจะสร้างใบเบิกอะไหล่ ${parts.length} รายการ สำหรับ Ticket นี้`,
+        confirmText: 'สร้างใบเบิก',
+        cancelText: 'ยกเลิก',
+        icon: 'question'
+      });
+      
+      if (!ok) return;
+
+      try {
+        swalLoading('กำลังสร้างใบเบิก...');
+        
+        // แปลง spare parts เป็น items format ที่ API ต้องการ
+        // ✅ รวม id ด้วยเพื่อ UPDATE แทนการสร้างใหม่
+        const items = parts.map(part => ({
+          id: part.id,  // ✅ เพิ่ม id
+          part_code: part.part_code,
+          part_number: part.part_number,
+          part_name: part.part_name,
+          quantity: part.quantity
+        }));
+        
+        const response = await axios.post(`${API_URL}/requisitions`, {
+          ticket_id: currentTicket.id,
+          technician_id: currentTicket.assigned_to || currentUser.id,
+          items: items,
+          notes: `สร้างใบเบิกจาก Ticket ${currentTicket.ticket_number}`
+        });
+        
+        Swal.close();
+        
+        if (response.data.success) {
+          const requisitionNumber = response.data.requisition?.requisition_number || response.data.data?.requisition_number;
+          
+          // ✅ เปลี่ยนสถานะ Ticket เป็น 'requisition' (ขอเบิกอะไหล่)
+          try {
+            await axios.put(`${API_URL}/tickets/${currentTicket.id}/status`, {
+              status: 'requisition',
+              note: `สร้างใบเบิก ${requisitionNumber}`,
+              user: currentUser
+            });
+          } catch (statusError) {
+            console.error('Error updating ticket status:', statusError);
+            // ไม่ block การทำงาน ถ้าเปลี่ยนสถานะไม่สำเร็จ
+          }
+          
+          await Swal.fire({
+            icon: 'success',
+            title: 'สร้างใบเบิกเรียบร้อย',
+            html: `
+              <p class="text-gray-700 mb-3">เลขที่ใบเบิก: <strong class="text-blue-600">${requisitionNumber}</strong></p>
+              <p class="text-sm text-gray-600">สถานะ Ticket เปลี่ยนเป็น "ขอเบิกอะไหล่"</p>
+              <p class="text-sm text-gray-600">คลังจะได้รับแจ้งและดำเนินการต่อไป</p>
+            `,
+            confirmButtonText: 'ตกลง',
+            confirmButtonColor: '#14B8A6'
+          });
+          
+          // Reload ticket และ spare parts เพื่อแสดงสถานะใหม่
+          await loadTicket();
+          await loadSpareParts();
+        } else {
+          swalError('สร้างใบเบิกไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (error) {
+        Swal.close();
+        console.error('Error creating requisition:', error);
+        swalError('เกิดข้อผิดพลาดในการสร้างใบเบิก', error.response?.data?.message || error.message);
+      }
+    }
+
+    // ===========================
+    // Task Management Functions
+    // ===========================
+    
+    /**
+     * Update task management section visibility and data
+     * Show section only when status is "มอบหมายงาน task"
+     */
+    function updateTaskManagementSection(ticket) {
+      const taskSection = document.getElementById('task-management-section');
+      const trackSection = document.getElementById('track-task-section');
+      const trackLink = document.getElementById('track-task-link');
+      const taskInput = document.getElementById('task-number-input');
+      
+      if (!taskSection) {
+        console.log('⚠️ Task section element not found!');
+        return;
+      }
+      
+      // Get status and status text
+      const status = String(ticket.status || '').toLowerCase().trim();
+      const statusText = String(getStatusText(ticket.status) || '').toLowerCase().trim();
+      
+      // Debug log
+      console.log('=== Task Management Section Debug ===');
+      console.log('Raw Status:', ticket.status);
+      console.log('Status (lowercase):', status);
+      console.log('Status Text (from getStatusText):', statusText);
+      console.log('Task Number:', ticket.task_number);
+      console.log('STATUS_MAP:', STATUS_MAP);
+      console.log('STATUS_LABELS_FALLBACK:', STATUS_LABELS_FALLBACK);
+      
+      // ✅ CRITICAL FIX: Check both status key AND status text
+      // This ensures UI shows even if database doesn't have the status yet
+      const showTaskSection = 
+        status === 'assign_task' || 
+        statusText.includes('task') ||
+        statusText.includes('มอบหมายงาน') ||
+        statusText.includes('มอบหมาย') ||
+        (ticket.task_number && ticket.task_number.trim());  // Show if task_number exists
+      
+      console.log('Show Task Section:', showTaskSection);
+      console.log('Condition checks:');
+      console.log('  - status === assign_task:', status === 'assign_task');
+      console.log('  - statusText includes task:', statusText.includes('task'));
+      console.log('  - statusText includes มอบหมายงาน:', statusText.includes('มอบหมายงาน'));
+      console.log('  - has task_number:', !!(ticket.task_number && ticket.task_number.trim()));
+      
+      if (showTaskSection) {
+        taskSection.classList.remove('hidden');
+        console.log('✅ Task section is now visible');
+        
+        // Set current task number if exists
+        const taskNumber = ticket.task_number || '';
+        if (taskInput) {
+          taskInput.value = taskNumber;
+        }
+        
+        // Show/hide track button based on task_number
+        if (taskNumber && taskNumber.trim()) {
+          if (trackSection) trackSection.classList.remove('hidden');
+          if (trackLink) {
+            trackLink.href = `https://fasicaretms.com/track/${encodeURIComponent(taskNumber.trim())}`;
+          }
+          console.log('✅ Track button visible, link:', trackLink?.href);
+        } else {
+          if (trackSection) trackSection.classList.add('hidden');
+          console.log('⚠️ Track button hidden (no task_number)');
+        }
+      } else {
+        taskSection.classList.add('hidden');
+        console.log('❌ Task section is hidden');
+      }
+    }
+    
+    /**
+     * Save task number to ticket
+     */
+    async function saveTaskNumber() {
+      const taskInput = document.getElementById('task-number-input');
+      if (!taskInput) return;
+      
+      const taskNumber = taskInput.value?.trim() || '';
+      
+      if (!taskNumber) {
+        return swalToast('warning', 'กรุณาระบุเลข task');
+      }
+      
+      const ok = await swalConfirm({
+        title: 'ยืนยันการบันทึกเลข task?',
+        text: `เลข task: ${taskNumber}`,
+        confirmText: 'บันทึก',
+        cancelText: 'ยกเลิก',
+        icon: 'question'
+      });
+      
+      if (!ok) return;
+      
+      try {
+        swalLoading('กำลังบันทึก...');
+        
+        const response = await axios.put(`${API_URL}/tickets/${ticketId}/task-number`, {
+          task_number: taskNumber
+        });
+        
+        Swal.close();
+        
+        if (response.data.success) {
+          swalSuccess('บันทึกเลข task เรียบร้อยแล้ว');
+          
+          // Reload ticket to update UI
+          await loadTicket();
+        } else {
+          swalError('บันทึกไม่สำเร็จ', response.data.message || '');
+        }
+      } catch (error) {
+        Swal.close();
+        console.error('Error saving task number:', error);
+        swalError('เกิดข้อผิดพลาดในการบันทึก', error.response?.data?.message || error.message);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initResponsiveNav();
+      
+      // Check authentication first (immediate check, no redirect delay)
+      if (!checkAuth()) {
+        return; // Already redirected in checkAuth()
+      }
+
+      try {
+        // Load data in sequence
+        await loadTicket();
+        await loadStatusList();
+
+        // Load non-critical data
+        loadTechnicians();
+        loadSpareParts();
+
+        // Apply role-based UI restrictions
+        applyRoleUiLock();
+      } catch (error) {
+        console.error('Error loading ticket detail:', error);
+        showError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
+      }
+    });
+  </script>
+  
+  <!-- State Machine Integration -->
+  <script src="/js/ticket-state-machine.js"></script>
+  <script src="/js/ticket-detail-workflow.js"></script>
+</body>
+</html>

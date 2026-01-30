@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เงื่อนไขการรับสินค้าเพื่อซ่อม - Fasicare Service Desk</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+  <!-- ✅ SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    @page { size: A4; margin: 15mm; }
+
+    @media print {
+      .no-print { display:none !important; }
+      .page-break { page-break-after:always; break-after:page; }
+      body { margin:0; padding:0; background:white; }
+      .print-page{
+        width:210mm; height:297mm; padding:15mm; margin:0;
+        box-shadow:none; page-break-inside:avoid; position:relative;
+        font-size:11px;
+      }
+      .print-page h1{ font-size:16px; }
+      .print-page h2{ font-size:14px; }
+      .print-page h3{ font-size:12px; margin-top:8px; margin-bottom:4px; }
+      .print-page p{ margin-bottom:3px; line-height:1.3; }
+      .terms-content{ margin-top:8px; margin-bottom:8px; }
+      .product-info{ margin-top:10px; margin-bottom:10px; }
+      .signature-section{ margin-top:12px; }
+      .footer-info{ font-size:9px; margin-top:10px; }
+    }
+
+    @media screen {
+      .print-page{
+        width:210mm; min-height:297mm; padding:15mm; margin:20px auto;
+        background:white; box-shadow:0 0 10px rgba(0,0,0,0.1);
+      }
+    }
+
+    .signature-line{ border-bottom:1px solid #000; display:inline-block; min-width:150px; }
+    .date-box{ border-bottom:1px solid #000; display:inline-block; width:50px; text-align:center; }
+  </style>
+</head>
+
+<body class="bg-gray-100">
+  <!-- Navigation -->
+  <div id="nav-placeholder"></div>
+
+  <!-- Navigation (No Print) -->
+  <nav class="bg-blue-600 text-white p-4 shadow-lg no-print">
+    <div class="container mx-auto flex justify-between items-center">
+      <div class="flex items-center space-x-4">
+        <i class="fas fa-file-contract text-2xl"></i>
+        <h1 class="text-xl font-bold">เงื่อนไขการรับสินค้าเพื่อซ่อม</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button onclick="window.print()" class="bg-green-500 hover:bg-green-600 px-4 py-2 rounded transition">
+          <i class="fas fa-print mr-2"></i>พิมพ์ 2 ฉบับ
+        </button>
+        <button onclick="goBack()" class="bg-gray-500 hover:bg-gray-600 px-4 py-2 rounded transition">
+          <i class="fas fa-arrow-left mr-2"></i>กลับ
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Loading State (No Print) -->
+  <div id="loading" class="no-print text-center py-12">
+    <i class="fas fa-spinner fa-spin text-4xl text-blue-600 mb-4"></i>
+    <p class="text-gray-600">กำลังโหลดข้อมูล...</p>
+  </div>
+
+  <!-- Error State (No Print) -->
+  <div id="error" class="no-print hidden bg-red-50 border-l-4 border-red-500 p-6 rounded-lg max-w-4xl mx-auto mt-8">
+    <div class="flex items-center mb-3">
+      <i class="fas fa-exclamation-circle text-red-500 text-2xl mr-3"></i>
+      <h2 class="text-xl font-bold text-red-700">เกิดข้อผิดพลาด</h2>
+    </div>
+    <p id="error-message" class="text-gray-700"></p>
+  </div>
+
+  <!-- Content (Print Ready) -->
+  <div id="content" class="hidden">
+    <!-- Copy 1 -->
+    <div class="print-page page-break">
+      <div class="text-center mb-4">
+        <h1 id="main-title-1" class="text-lg font-bold mb-1">เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม</h1>
+        <h2 id="header-company" class="text-base font-semibold text-blue-600">บริษัท ฟาซิแคร์ จำกัด (FASICARE Co., Ltd.)</h2>
+        <p class="text-sm text-red-600 font-semibold mt-1">สำเนาลูกค้า (Customer Copy)</p>
+      </div>
+
+      <div class="terms-content text-xs leading-snug">
+        <p id="intro-text-1" class="mb-3"></p>
+        <div id="terms-list-1"></div>
+      </div>
+
+      <div class="product-info border-t-2 border-gray-300 pt-3 mb-3">
+        <h3 class="font-bold mb-2 text-sm">รายละเอียดสินค้าที่รับซ่อม</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><span class="font-semibold">Ticket Number:</span> <span id="ticket-number-1"></span></div>
+          <div><span class="font-semibold">วันที่รับสินค้า:</span> <span id="receive-date-1"></span></div>
+          <div class="col-span-2"><span class="font-semibold">ยี่ห้อ/ชื่อสินค้า:</span> <span id="product-name-1"></span></div>
+          <div><span class="font-semibold">รุ่น / FG:</span> <span id="model-1"></span></div>
+          <div><span class="font-semibold">Serial No./Lot No.:</span> <span id="serial-1"></span></div>
+          <div class="col-span-2"><span class="font-semibold">อาการ/ปัญหา:</span> <span id="problem-1"></span></div>
+        </div>
+      </div>
+
+      <div class="signature-section border-t-2 border-gray-300 pt-3">
+        <p id="acceptance-text-1" class="mb-3 text-xs"></p>
+        <div class="grid grid-cols-2 gap-6 mb-3 text-xs">
+          <div>
+            <p class="mb-1">ลงชื่อ <span class="signature-line"></span> ผู้ส่งสินค้า</p>
+            <p class="mb-1 ml-6">ชื่อ–นามสกุล <span id="customer-name-sig-1" class="signature-line"></span></p>
+            <p class="ml-6">วันที่ <span class="date-box"></span> / <span class="date-box"></span> / <span class="date-box"></span></p>
+          </div>
+          <div>
+            <p class="mb-1">ลงชื่อ <span class="signature-line"></span> ผู้รับสินค้า (ฟาซิแคร์)</p>
+            <p class="mb-1 ml-6">ชื่อ–นามสกุล <span class="signature-line"></span></p>
+            <p class="ml-6">วันที่ <span class="date-box"></span> / <span class="date-box"></span> / <span class="date-box"></span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-info text-center text-xs text-gray-500 mt-4 pt-3 border-t">
+        <p id="footer-company">บริษัท ฟาซิแคร์ จำกัด (FASICARE Co., Ltd.)</p>
+        <p id="footer-address">เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110</p>
+        <p id="footer-contact">โทร: 02-123-4567 | Email: service@fasicare.com | www.fasicare.com</p>
+      </div>
+    </div>
+
+    <!-- Copy 2 -->
+    <div class="print-page">
+      <div class="text-center mb-4">
+        <h1 id="main-title-2" class="text-lg font-bold mb-1">เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม</h1>
+        <h2 id="header-company-2" class="text-base font-semibold text-blue-600">บริษัท ฟาซิแคร์ จำกัด (FASICARE Co., Ltd.)</h2>
+        <p class="text-sm text-blue-600 font-semibold mt-1">สำเนาบริษัท (Company Copy)</p>
+      </div>
+
+      <div class="terms-content text-xs leading-snug">
+        <p id="intro-text-2" class="mb-3"></p>
+        <div id="terms-list-2"></div>
+      </div>
+
+      <div class="product-info border-t-2 border-gray-300 pt-3 mb-3">
+        <h3 class="font-bold mb-2 text-sm">รายละเอียดสินค้าที่รับซ่อม</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><span class="font-semibold">Ticket Number:</span> <span id="ticket-number-2"></span></div>
+          <div><span class="font-semibold">วันที่รับสินค้า:</span> <span id="receive-date-2"></span></div>
+          <div class="col-span-2"><span class="font-semibold">ยี่ห้อ/ชื่อสินค้า:</span> <span id="product-name-2"></span></div>
+          <div><span class="font-semibold">รุ่น / FG:</span> <span id="model-2"></span></div>
+          <div><span class="font-semibold">Serial No./Lot No.:</span> <span id="serial-2"></span></div>
+          <div class="col-span-2"><span class="font-semibold">อาการ/ปัญหา:</span> <span id="problem-2"></span></div>
+        </div>
+      </div>
+
+      <div class="signature-section border-t-2 border-gray-300 pt-3">
+        <p id="acceptance-text-2" class="mb-3 text-xs"></p>
+        <div class="grid grid-cols-2 gap-6 mb-3 text-xs">
+          <div>
+            <p class="mb-1">ลงชื่อ <span class="signature-line"></span> ผู้ส่งสินค้า</p>
+            <p class="mb-1 ml-6">ชื่อ–นามสกุล <span id="customer-name-sig-2" class="signature-line"></span></p>
+            <p class="ml-6">วันที่ <span class="date-box"></span> / <span class="date-box"></span> / <span class="date-box"></span></p>
+          </div>
+          <div>
+            <p class="mb-1">ลงชื่อ <span class="signature-line"></span> ผู้รับสินค้า (ฟาซิแคร์)</p>
+            <p class="mb-1 ml-6">ชื่อ–นามสกุล <span class="signature-line"></span></p>
+            <p class="ml-6">วันที่ <span class="date-box"></span> / <span class="date-box"></span> / <span class="date-box"></span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-info text-center text-xs text-gray-500 mt-4 pt-3 border-t">
+        <p id="footer-company-2">บริษัท ฟาซิแคร์ จำกัด (FASICARE Co., Ltd.)</p>
+        <p id="footer-address-2">เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110</p>
+        <p id="footer-contact-2">โทร: 02-123-4567 | Email: service@fasicare.com | www.fasicare.com</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentTicket = null;
+    let companySettings = null;
+    let termsSettings = null;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const ticketId = urlParams.get('id');
+
+    /* ========== ✅ Swal Helpers ========== */
+    function swalToast(icon, title, timer = 2200) {
+      return Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon,
+        title,
+        showConfirmButton: false,
+        timer,
+        timerProgressBar: true
+      });
+    }
+    function swalLoading(title='กำลังโหลด...') {
+      return Swal.fire({ title, allowOutsideClick:false, didOpen:()=>Swal.showLoading() });
+    }
+
+    /* ========== ✅ Auth Setup ========== */
+    function setupAxiosAuth() {
+      const token =
+        localStorage.getItem('auth_token') ||
+        localStorage.getItem('auth_token') ||
+        localStorage.getItem('access_token');
+
+      if (!token) return null;
+
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      return token;
+    }
+
+    async function requireAuthOrRedirect() {
+      const token = setupAxiosAuth();
+      if (token) return true;
+
+      await Swal.fire({
+        icon: 'warning',
+        title: 'กรุณาเข้าสู่ระบบก่อน',
+        text: 'หน้านี้ต้องใช้ Access Token เพื่อดึงข้อมูล Ticket/เงื่อนไข',
+        confirmButtonText: 'ไปหน้า Login'
+      });
+
+      // ปรับ path login ตามระบบคุณ
+      window.location.href = `/login-test.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return false;
+    }
+
+    /* ========== Settings ========== */
+    async function loadCompanySettings() {
+      try {
+        const response = await axios.get(`${API_URL}/settings/company`);
+        if (response.data.success) companySettings = response.data.data || response.data.settings;
+      } catch (error) {
+        console.log('Using default company settings');
+      }
+
+      if (!companySettings) {
+        companySettings = JSON.parse(localStorage.getItem('company_settings') || 'null') || {
+          company_name_th: 'บริษัท ฟาซิแคร์ จำกัด',
+          company_name_en: 'FASICARE Co., Ltd.',
+          address: 'เลขที่ 123/45 ถนนพระราม 4 แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110',
+          phone: '02-123-4567',
+          email: 'service@fasicare.com',
+          website: 'www.fasicare.com'
+        };
+      }
+      updateCompanyInfo();
+    }
+
+    async function loadTermsSettings() {
+      try {
+        const response = await axios.get(`${API_URL}/settings/terms`);
+        if (response.data.success) termsSettings = response.data.data || response.data.settings;
+      } catch (error) {
+        console.log('Using default terms settings');
+      }
+
+      if (!termsSettings) {
+        termsSettings = JSON.parse(localStorage.getItem('terms_settings') || 'null') || getDefaultTerms();
+      }
+      updateTermsContent();
+    }
+
+    function getDefaultTerms() {
+      return {
+        main_title: 'เงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ / ซ่อม',
+        intro_text: 'บริษัท ฟาซิแคร์ จำกัด รับสินค้าเข้าตรวจสอบและ/หรือซ่อมบำรุง ตามเงื่อนไขดังต่อไปนี้ โดยผู้ส่งสินค้ารับทราบและยินยอมทุกประการ',
+        term1_title: '1. ความรับผิดชอบด้านการขนส่ง',
+        term1_content: 'ลูกค้าเป็นผู้รับผิดชอบค่าใช้จ่ายในการขนส่งสินค้าไป–กลับทั้งหมด เว้นแต่บริษัทจะมีการแจ้งเป็นลายลักษณ์อักษรเป็นกรณีพิเศษ|บริษัทไม่รับผิดชอบต่อความเสียหาย สูญหาย หรือการชำรุดที่เกิดขึ้นระหว่างการขนส่ง ในกรณีที่ลูกค้าเป็นผู้จัดส่งหรือเลือกผู้ให้บริการขนส่งเอง',
+        term2_title: '2. สภาพสินค้าและอุปกรณ์',
+        term2_content: 'ลูกค้าต้องถอดอุปกรณ์เสริม สิ่งของส่วนตัว หรืออุปกรณ์ที่ไม่ใช่ส่วนประกอบมาตรฐานของสินค้าออกก่อนส่งซ่อม|บริษัทไม่รับผิดชอบต่อการสูญหายหรือความเสียหายของอุปกรณ์หรือสิ่งของที่ไม่ได้เป็นส่วนหนึ่งของตัวสินค้า',
+        term3_title: '3. การตรวจสอบและการรับประกัน',
+        term3_content: 'สินค้าทุกชิ้นจะต้องผ่านการตรวจสอบโดยช่างของบริษัทก่อนพิจารณาสถานะการซ่อม|กรณีตรวจพบว่าสินค้าเสียหายจากการใช้งานผิดวิธี การกระแทก การดัดแปลง หรือสาเหตุอื่นที่ไม่อยู่ในเงื่อนไขการรับประกัน บริษัทขอสงวนสิทธิ์พิจารณาเป็นงานซ่อมนอกประกัน และจะแจ้งค่าใช้จ่ายให้ลูกค้าทราบก่อนดำเนินการ',
+        term4_title: '4. ระยะเวลาและการอนุมัติการซ่อม',
+        term4_content: 'ระยะเวลาซ่อมขึ้นอยู่กับลักษณะของปัญหาและความพร้อมของอะไหล่|บริษัทจะดำเนินการซ่อมเมื่อได้รับการอนุมัติค่าใช้จ่ายจากลูกค้าแล้วเท่านั้น',
+        term5_title: '5. การรับคืนสินค้า',
+        term5_content: 'กรณีลูกค้าไม่อนุมัติค่าซ่อมหรือไม่ติดต่อกลับภายในระยะเวลา 30 วันนับจากวันที่บริษัทแจ้งผลการตรวจสอบ บริษัทขอสงวนสิทธิ์ในการคิดค่าฝากเก็บสินค้า หรือดำเนินการตามความเหมาะสม|สินค้าที่ซ่อมเสร็จแล้ว ลูกค้าต้องรับคืนภายในระยะเวลาที่บริษัทแจ้ง',
+        acceptance_text: 'ข้าพเจ้าได้อ่านและเข้าใจเงื่อนไขการรับสินค้าเพื่อเข้ารับบริการตรวจสอบ/ซ่อมของบริษัท ฟาซิแคร์ จำกัด เป็นอย่างดี และยินยอมปฏิบัติตามทุกประการ'
+      };
+    }
+
+    function updateCompanyInfo() {
+      if (!companySettings) return;
+      const companyName = `${companySettings.company_name_th} (${companySettings.company_name_en})`;
+      const contactInfo = `โทร: ${companySettings.phone} | Email: ${companySettings.email} | ${companySettings.website}`;
+
+      document.getElementById('header-company').textContent = companyName;
+      document.getElementById('header-company-2').textContent = companyName;
+
+      document.querySelectorAll('#footer-company, #footer-company-2').forEach(el => el.textContent = companyName);
+      document.querySelectorAll('#footer-address, #footer-address-2').forEach(el => el.textContent = companySettings.address);
+      document.querySelectorAll('#footer-contact, #footer-contact-2').forEach(el => el.textContent = contactInfo);
+    }
+
+    function updateTermsContent() {
+      if (!termsSettings) return;
+
+      document.getElementById('main-title-1').textContent = termsSettings.main_title;
+      document.getElementById('main-title-2').textContent = termsSettings.main_title;
+
+      document.getElementById('intro-text-1').textContent = termsSettings.intro_text;
+      document.getElementById('intro-text-2').textContent = termsSettings.intro_text;
+
+      document.getElementById('acceptance-text-1').textContent = termsSettings.acceptance_text;
+      document.getElementById('acceptance-text-2').textContent = termsSettings.acceptance_text;
+
+      let termsHtml = '';
+      for (let i = 1; i <= 5; i++) {
+        const title = termsSettings[`term${i}_title`];
+        const content = termsSettings[`term${i}_content`];
+        if (title && content) {
+          const items = content.split('|').map(x => x.trim()).filter(Boolean);
+          termsHtml += `<h3 class="font-bold mt-2 mb-1">${title}</h3>`;
+          items.forEach((item, idx) => {
+            termsHtml += `<p class="ml-3 mb-1">${i}.${idx + 1} ${item}</p>`;
+          });
+        }
+      }
+      document.getElementById('terms-list-1').innerHTML = termsHtml;
+      document.getElementById('terms-list-2').innerHTML = termsHtml;
+    }
+
+    /* ========== Ticket ========== */
+    async function loadTicketData() {
+      if (!ticketId) return showError('ไม่พบหมายเลข Ticket ใน URL');
+
+      try {
+        const response = await axios.get(`${API_URL}/tickets/${ticketId}`);
+        if (response.data.success) {
+          currentTicket = response.data.data || response.data.ticket;
+          fillTicketData();
+        } else {
+          showError('ไม่พบข้อมูล Ticket');
+        }
+      } catch (error) {
+        console.error('Error loading ticket:', error);
+        showError('เกิดข้อผิดพลาดในการโหลดข้อมูล: ' + (error.response?.data?.message || error.message));
+      }
+    }
+
+    function pickFirst(...vals) {
+      for (const v of vals) {
+        if (v !== undefined && v !== null && String(v).trim() !== '' && v !== '-') return v;
+      }
+      return null;
+    }
+
+    function fillTicketData() {
+      if (!currentTicket) return;
+
+      const today = new Date().toLocaleDateString('th-TH', { year:'numeric', month:'long', day:'numeric' });
+
+      // รองรับ key ได้ทั้ง product_name/brand, serial_number/lot_no, problem/problem_description
+      const productName = pickFirst(currentTicket.product_name, currentTicket.brand, currentTicket.product_brand);
+      const serial = pickFirst(currentTicket.serial_number, currentTicket.lot_no);
+      const problem = pickFirst(currentTicket.problem, currentTicket.problem_description);
+
+      const customerName = pickFirst(currentTicket.customer_name, currentTicket.reporter_name, currentTicket.full_name) || '';
+
+      document.getElementById('ticket-number-1').textContent = currentTicket.ticket_number || '-';
+      document.getElementById('receive-date-1').textContent = today;
+      document.getElementById('product-name-1').textContent = productName || '-';
+      document.getElementById('model-1').textContent = currentTicket.model_fg || '-';
+      document.getElementById('serial-1').textContent = serial || '-';
+      document.getElementById('problem-1').textContent = problem || '-';
+      document.getElementById('customer-name-sig-1').textContent = customerName;
+
+      document.getElementById('ticket-number-2').textContent = currentTicket.ticket_number || '-';
+      document.getElementById('receive-date-2').textContent = today;
+      document.getElementById('product-name-2').textContent = productName || '-';
+      document.getElementById('model-2').textContent = currentTicket.model_fg || '-';
+      document.getElementById('serial-2').textContent = serial || '-';
+      document.getElementById('problem-2').textContent = problem || '-';
+      document.getElementById('customer-name-sig-2').textContent = customerName;
+
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('content').classList.remove('hidden');
+    }
+
+    function showError(message) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('error').classList.remove('hidden');
+      document.getElementById('error-message').textContent = message;
+      Swal.fire({ icon:'error', title:'เกิดข้อผิดพลาด', text: message });
+    }
+
+    function goBack() {
+      if (ticketId) window.location.href = `/ticket-detail.html?id=${ticketId}`;
+      else window.location.href = '/dashboard-test.html';
+    }
+
+    /* ========== Init ========== */
+    window.addEventListener('DOMContentLoaded', async () => {
+      const ok = await requireAuthOrRedirect();
+      if (!ok) return;
+
+      swalLoading('กำลังโหลดข้อมูล...');
+      await loadCompanySettings();
+      await loadTermsSettings();
+      await loadTicketData();
+      Swal.close();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="/js/config.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เพิ่มสถานะ Task Management - Fasicare Service Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-4xl mx-auto">
+            <!-- Header -->
+            <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+                <h1 class="text-2xl font-bold text-gray-800 mb-2">
+                    <i class="fas fa-plus-circle text-purple-600 mr-2"></i>
+                    เพิ่มสถานะ Task Management
+                </h1>
+                <p class="text-gray-600">
+                    เพิ่มสถานะที่จำเป็นสำหรับระบบจัดการ Task ลงในฐานข้อมูล
+                </p>
+            </div>
+
+            <!-- Current Status -->
+            <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4">
+                    <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                    สถานะปัจจุบันในระบบ
+                </h2>
+                <div id="current-status" class="text-gray-600">
+                    <i class="fas fa-spinner fa-spin mr-2"></i>กำลังโหลด...
+                </div>
+            </div>
+
+            <!-- Statuses to Add -->
+            <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4">
+                    <i class="fas fa-list-check text-green-600 mr-2"></i>
+                    สถานะที่จะเพิ่ม
+                </h2>
+                
+                <div class="space-y-4">
+                    <!-- Status 1 -->
+                    <div class="flex items-center justify-between p-4 bg-purple-50 rounded-lg border border-purple-200">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <span class="px-3 py-1 bg-purple-600 text-white rounded-full text-sm font-medium">
+                                    assign_task
+                                </span>
+                                <span class="ml-3 text-gray-700 font-medium">มอบหมายงาน task</span>
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                <i class="fas fa-palette mr-1"></i> สี: Purple (purple)
+                                <span class="mx-2">•</span>
+                                <i class="fas fa-sort-numeric-down mr-1"></i> ลำดับ: 25
+                            </div>
+                        </div>
+                        <div id="status-assign_task" class="text-gray-400">
+                            <i class="fas fa-clock"></i> รอเพิ่ม
+                        </div>
+                    </div>
+
+                    <!-- Status 2 -->
+                    <div class="flex items-center justify-between p-4 bg-purple-50 rounded-lg border border-purple-200">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <span class="px-3 py-1 bg-purple-600 text-white rounded-full text-sm font-medium">
+                                    task_assigned
+                                </span>
+                                <span class="ml-3 text-gray-700 font-medium">มอบหมายงาน task</span>
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                <i class="fas fa-palette mr-1"></i> สี: Purple (purple)
+                                <span class="mx-2">•</span>
+                                <i class="fas fa-sort-numeric-down mr-1"></i> ลำดับ: 26
+                            </div>
+                        </div>
+                        <div id="status-task_assigned" class="text-gray-400">
+                            <i class="fas fa-clock"></i> รอเพิ่ม
+                        </div>
+                    </div>
+
+                    <!-- Status 3 -->
+                    <div class="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <span class="px-3 py-1 bg-green-600 text-white rounded-full text-sm font-medium">
+                                    part_ready
+                                </span>
+                                <span class="ml-3 text-gray-700 font-medium">อะไหล่พร้อม</span>
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                <i class="fas fa-palette mr-1"></i> สี: Green (green)
+                                <span class="mx-2">•</span>
+                                <i class="fas fa-sort-numeric-down mr-1"></i> ลำดับ: 40
+                            </div>
+                        </div>
+                        <div id="status-part_ready" class="text-gray-400">
+                            <i class="fas fa-clock"></i> รอเพิ่ม
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="bg-white rounded-lg shadow-sm p-6">
+                <div class="flex gap-4">
+                    <button id="btn-add-statuses" 
+                            class="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors">
+                        <i class="fas fa-plus-circle mr-2"></i>
+                        เพิ่มสถานะทั้งหมด
+                    </button>
+                    <button id="btn-check-status" 
+                            class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors">
+                        <i class="fas fa-sync-alt mr-2"></i>
+                        ตรวจสอบสถานะ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="bg-blue-50 rounded-lg p-6 mt-6 border border-blue-200">
+                <h3 class="text-lg font-semibold text-blue-900 mb-3">
+                    <i class="fas fa-lightbulb mr-2"></i>
+                    คำแนะนำ
+                </h3>
+                <ol class="list-decimal list-inside space-y-2 text-blue-800">
+                    <li>คลิก "ตรวจสอบสถานะ" เพื่อดูว่าสถานะใดมีอยู่แล้ว</li>
+                    <li>คลิก "เพิ่มสถานะทั้งหมด" เพื่อเพิ่มสถานะที่ยังไม่มีในระบบ</li>
+                    <li>ถ้ามีสถานะอยู่แล้ว ระบบจะข้ามการเพิ่มสถานะนั้น</li>
+                    <li>หลังจากเพิ่มสถานะเสร็จแล้ว ให้รีเฟรชหน้า Ticket Detail เพื่อดูผล</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = window.location.origin + '/api';
+        
+        const STATUSES_TO_ADD = [
+            {
+                status_key: 'assign_task',
+                status_text: 'มอบหมายงาน task',
+                color_class: 'purple',
+                sort_order: 25,
+                is_active: 1
+            },
+            {
+                status_key: 'task_assigned',
+                status_text: 'มอบหมายงาน task',
+                color_class: 'purple',
+                sort_order: 26,
+                is_active: 1
+            },
+            {
+                status_key: 'part_ready',
+                status_text: 'อะไหล่พร้อม',
+                color_class: 'green',
+                sort_order: 40,
+                is_active: 1
+            }
+        ];
+
+        // Check current statuses
+        async function checkStatuses() {
+            try {
+                const response = await axios.get(`${API_URL}/settings/status`);
+                const existingStatuses = response.data.data || response.data || [];
+                
+                const statusKeys = existingStatuses.map(s => s.status_key || s.key);
+                
+                let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
+                html += `<div class="bg-blue-50 p-4 rounded-lg border border-blue-200">`;
+                html += `<div class="text-sm font-medium text-blue-900 mb-2">สถานะทั้งหมดในระบบ</div>`;
+                html += `<div class="text-2xl font-bold text-blue-700">${existingStatuses.length} สถานะ</div>`;
+                html += `</div>`;
+                
+                const taskStatuses = existingStatuses.filter(s => 
+                    ['assign_task', 'task_assigned', 'part_ready'].includes(s.status_key || s.key)
+                );
+                
+                html += `<div class="bg-green-50 p-4 rounded-lg border border-green-200">`;
+                html += `<div class="text-sm font-medium text-green-900 mb-2">สถานะ Task ที่มีอยู่แล้ว</div>`;
+                html += `<div class="text-2xl font-bold text-green-700">${taskStatuses.length} / 3 สถานะ</div>`;
+                html += `</div>`;
+                html += '</div>';
+                
+                document.getElementById('current-status').innerHTML = html;
+                
+                // Update individual status indicators
+                STATUSES_TO_ADD.forEach(status => {
+                    const exists = statusKeys.includes(status.status_key);
+                    const indicator = document.getElementById(`status-${status.status_key}`);
+                    if (indicator) {
+                        if (exists) {
+                            indicator.innerHTML = '<i class="fas fa-check-circle text-green-600"></i> มีอยู่แล้ว';
+                            indicator.className = 'text-green-600';
+                        } else {
+                            indicator.innerHTML = '<i class="fas fa-clock text-yellow-600"></i> รอเพิ่ม';
+                            indicator.className = 'text-yellow-600';
+                        }
+                    }
+                });
+                
+                return existingStatuses;
+                
+            } catch (error) {
+                console.error('Error checking statuses:', error);
+                document.getElementById('current-status').innerHTML = 
+                    '<div class="text-red-600"><i class="fas fa-exclamation-circle mr-2"></i>โหลดข้อมูลไม่สำเร็จ: ' + 
+                    (error.response?.data?.message || error.message) + '</div>';
+                return [];
+            }
+        }
+
+        // Add all statuses
+        async function addStatuses() {
+            Swal.fire({
+                title: 'กำลังเพิ่มสถานะ...',
+                text: 'กรุณารอสักครู่',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            try {
+                // Get existing statuses first
+                const existingResponse = await axios.get(`${API_URL}/settings/status`);
+                const existingStatuses = existingResponse.data.data || existingResponse.data || [];
+                const existingKeys = existingStatuses.map(s => s.status_key || s.key);
+
+                let addedCount = 0;
+                let skippedCount = 0;
+                const results = [];
+
+                for (const status of STATUSES_TO_ADD) {
+                    if (existingKeys.includes(status.status_key)) {
+                        console.log(`Skipping ${status.status_key} - already exists`);
+                        skippedCount++;
+                        results.push({ status: status.status_key, result: 'skipped', message: 'มีอยู่แล้ว' });
+                        continue;
+                    }
+
+                    try {
+                        const response = await axios.post(`${API_URL}/settings/status`, status);
+                        console.log(`Added ${status.status_key}:`, response.data);
+                        addedCount++;
+                        results.push({ status: status.status_key, result: 'success', message: 'เพิ่มสำเร็จ' });
+                        
+                        // Update UI indicator
+                        const indicator = document.getElementById(`status-${status.status_key}`);
+                        if (indicator) {
+                            indicator.innerHTML = '<i class="fas fa-check-circle text-green-600"></i> เพิ่มสำเร็จ';
+                            indicator.className = 'text-green-600';
+                        }
+                        
+                    } catch (error) {
+                        console.error(`Failed to add ${status.status_key}:`, error);
+                        results.push({ 
+                            status: status.status_key, 
+                            result: 'error', 
+                            message: error.response?.data?.message || error.message 
+                        });
+                    }
+                }
+
+                Swal.close();
+
+                // Show results
+                let html = '<div class="text-left">';
+                html += `<p class="mb-4">เพิ่มสถานะเสร็จสิ้น:</p>`;
+                html += `<ul class="list-disc list-inside space-y-2">`;
+                html += `<li class="text-green-600">เพิ่มสำเร็จ: ${addedCount} สถานะ</li>`;
+                html += `<li class="text-blue-600">มีอยู่แล้ว: ${skippedCount} สถานะ</li>`;
+                html += `</ul>`;
+                
+                if (results.some(r => r.result === 'error')) {
+                    html += `<div class="mt-4 p-3 bg-red-50 rounded text-red-800 text-sm">`;
+                    html += `<p class="font-semibold mb-2">ข้อผิดพลาด:</p>`;
+                    results.filter(r => r.result === 'error').forEach(r => {
+                        html += `<p>• ${r.status}: ${r.message}</p>`;
+                    });
+                    html += `</div>`;
+                }
+                
+                html += '</div>';
+
+                await Swal.fire({
+                    icon: addedCount > 0 ? 'success' : 'info',
+                    title: addedCount > 0 ? 'เพิ่มสถานะสำเร็จ!' : 'ไม่มีการเปลี่ยนแปลง',
+                    html: html,
+                    confirmButtonText: 'ตกลง'
+                });
+
+                // Refresh status check
+                await checkStatuses();
+
+            } catch (error) {
+                Swal.close();
+                console.error('Error adding statuses:', error);
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'เกิดข้อผิดพลาด',
+                    text: error.response?.data?.message || error.message,
+                    confirmButtonText: 'ตกลง'
+                });
+            }
+        }
+
+        // Event listeners
+        document.getElementById('btn-check-status').addEventListener('click', checkStatuses);
+        document.getElementById('btn-add-statuses').addEventListener('click', addStatuses);
+
+        // Initial check on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            checkStatuses();
+        });
+    </script>
+</body>
+</html>
